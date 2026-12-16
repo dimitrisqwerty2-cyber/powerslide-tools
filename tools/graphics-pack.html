@@ -3579,7 +3579,7 @@ function drawSigning(ctx,st,T){
     const ch=capT.length||icw?ih:0;
     let lz=last?Math.round(165*k*sc):0;while(lz>24&&twOf(last,lz)>bw*.92)lz-=3;
     let fz=first?Math.round(Math.max(lz*.42,60*k*sc)):0;while(fz>16&&twOf(first,fz,400)>bw*.92)fz-=2;
-    const pv=Math.round((lz||fz)*.16),ng=Math.round(fz*.12)+(/[\u0300-\u030C]/.test(last.normalize('NFD'))?Math.round(lz*.16):0),slabH=(fz||lz)?pv*2+(fz?Math.round(fz*.74):0)+(fz&&lz?ng:0)+(lz?Math.round(lz*.73):0):0;
+    const pv=Math.round((lz||fz)*.16),ng=Math.round(fz*.12)+(()=>{if(!lz||!/[\u0300-\u030C]/.test(last.normalize('NFD')))return 0;ctx.save();ctx.font=`700 ${lz}px "WRC Clean"`;const up=ctx.measureText(last).actualBoundingBoxAscent-ctx.measureText('H').actualBoundingBoxAscent;ctx.restore();return Math.max(0,Math.round(up+lz*.08));})(),slabH=(fz||lz)?pv*2+(fz?Math.round(fz*.74):0)+(fz&&lz?ng:0)+(lz?Math.round(lz*.73):0):0;
     const nameW=Math.max(fz?twOf(first,fz,400):0,lz?twOf(last,lz):0);
     let lnz=line?Math.round(34*k*sc):0;while(lnz>12&&twOf(line,lnz,400)>bw)lnz--;
     const tw=bw,th=rows.length?drawInfoTable(ctx,T,rows,0,0,{w:tw,sc,look:sg.table||'strip'},true):0;

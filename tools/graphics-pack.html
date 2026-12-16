@@ -3477,16 +3477,16 @@ function drawInfoCells(ctx,T,rows,x,y,o,dry){
   return tot;
 }
 // small inline flag (flat, 3:2) and brand tile, for the spec-sheet looks
-function miniFlag(ctx,code,x,y,h){const w=Math.round(h*1.5),im=code&&FLAGS[code]?flagImg(code):null;if(!im)return w;
-  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();const s=Math.max(w/im.width,h/im.height);ctx.drawImage(im,x+(w-im.width*s)/2,y+(h-im.height*s)/2,im.width*s,im.height*s);ctx.restore();
-  ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,w-1,h-1);return w;}
-function miniBadge(ctx,key,x,y,h,T){if(!BADGES[key])return 0;const r=Math.round(h*.18);
-  ctx.save();rr(ctx,x,y,h,h,r);ctx.clip();drawTile(ctx,x-Math.round(h*.2),y,Math.round(h*1.4),h,key,T);ctx.restore();return h;}
+// flags and badges as the pack's own glossy tilted tiles (92x64), the same as in the tables
+const MINI_TR=TILE_W/64;
+function miniFlag(ctx,code,x,y,h,T){const w=Math.round(h*MINI_TR);if(!(code&&FLAGS[code])||!flagImg(code))return w;
+  drawFlagTile(ctx,x,y,w,h,code,T||THEMES.warm);return w;}
+function miniBadge(ctx,key,x,y,h,T){if(!BADGES[key])return 0;const w=Math.round(h*MINI_TR);drawTile(ctx,x,y,w,h,key,T||THEMES.warm);return w;}
 const accentOf=T=>tk(T,'hl')[1][1];
 // inline icons in front of a value: returns their width (dry = measure)
 function miniIcons(ctx,r,x,y,h,T,dry){const g=Math.round(h*.35);let w=0;
-  if(r.f){w+=dry?Math.round(h*1.5):miniFlag(ctx,r.f,x+w,y,h);w+=g;}
-  if(r.b){w+=dry?h:miniBadge(ctx,r.b,x+w,y,h,T);w+=g;}return w;}
+  if(r.f){w+=dry?Math.round(h*MINI_TR):miniFlag(ctx,r.f,x+w,y,h,T);w+=g;}
+  if(r.b){w+=dry?Math.round(h*MINI_TR):miniBadge(ctx,r.b,x+w,y,h,T);w+=g;}return w;}
 /* Info table looks, after the F1 / WRC driver profile and spec cards:
    panel = a dark see-through card with an accent edge, small spaced labels left, values right, hairlines between rows
    list  = the same without the card, straight on the picture
@@ -3572,14 +3572,14 @@ function drawSigning(ctx,st,T){
   const measure=()=>{
     const g=Math.round(26*k*sc),kz=kick?Math.round(26*k*sc):0,kls=Math.round(kz*.2);
     const capT=[above,team].filter(Boolean);let iz=Math.round(26*k*sc),cls,ih,icw,capW,rule;
-    const capFit=()=>{cls=Math.round(iz*.18);ih=Math.round(iz*1.15);icw=(fl?Math.round(ih*1.5)+Math.round(ih*.35):0)+(bd?ih+Math.round(ih*.35):0);
+    const capFit=()=>{cls=Math.round(iz*.18);ih=Math.round(iz*1.3);icw=(fl?Math.round(ih*MINI_TR)+Math.round(ih*.3):0)+(bd?Math.round(ih*MINI_TR)+Math.round(ih*.3):0);
       capW=capT.reduce((a,t)=>a+twOf(t,iz,700,cls),0);rule=capT.length===2?Math.max(30*k,Math.min(220*k*sc,bw-capW-icw-36*k)):0;
       return icw+capW+(capT.length===2?rule+36*k:0)<=bw;};
     while(!capFit()&&iz>10)iz--;
     const ch=capT.length||icw?ih:0;
     let lz=last?Math.round(165*k*sc):0;while(lz>24&&twOf(last,lz)>bw*.92)lz-=3;
     let fz=first?Math.round(Math.max(lz*.42,60*k*sc)):0;while(fz>16&&twOf(first,fz,400)>bw*.92)fz-=2;
-    const pv=Math.round((lz||fz)*.16),ng=Math.round(fz*.12)+(()=>{if(!lz||!/[\u0300-\u030C]/.test(last.normalize('NFD')))return 0;ctx.save();ctx.font=`700 ${lz}px "WRC Clean"`;const up=ctx.measureText(last).actualBoundingBoxAscent-ctx.measureText('H').actualBoundingBoxAscent;ctx.restore();return Math.max(0,Math.round(up+lz*.08));})(),slabH=(fz||lz)?pv*2+(fz?Math.round(fz*.74):0)+(fz&&lz?ng:0)+(lz?Math.round(lz*.73):0):0;
+    const pv=Math.round((lz||fz)*.16),ng=Math.round(fz*.12)+(()=>{if(!fz||!lz)return 0;ctx.save();ctx.font=`400 ${fz}px "WRC Clean"`;const dn=ctx.measureText(first).actualBoundingBoxDescent;ctx.restore();return Math.max(0,Math.round(dn+fz*.06-fz*.12));})()+(()=>{if(!lz||!/[\u0300-\u030C]/.test(last.normalize('NFD')))return 0;ctx.save();ctx.font=`700 ${lz}px "WRC Clean"`;const up=ctx.measureText(last).actualBoundingBoxAscent-ctx.measureText('H').actualBoundingBoxAscent;ctx.restore();return Math.max(0,Math.round(up+lz*.08));})(),slabH=(fz||lz)?pv*2+(fz?Math.round(fz*.74):0)+(fz&&lz?ng:0)+(lz?Math.round(lz*.73):0):0;
     const nameW=Math.max(fz?twOf(first,fz,400):0,lz?twOf(last,lz):0);
     let lnz=line?Math.round(34*k*sc):0;while(lnz>12&&twOf(line,lnz,400)>bw)lnz--;
     const tw=bw,th=rows.length?drawInfoTable(ctx,T,rows,0,0,{w:tw,sc,look:sg.table||'strip'},true):0;
@@ -3605,7 +3605,7 @@ function drawSigning(ctx,st,T){
     proText(ctx,kick,x+bar+Math.round(14*k),y+h,D.kz,{ink:acc,ls:D.kls,blur:8*k});xfE(ctx);y+=h+D.g;}
   if(D.ch){const tA=above&&team?above:above||team,tB=above&&team?team:'',w=D.icw+twOf(tA,D.iz,700,D.cls)+(tB?D.rule+Math.round(36*k)+twOf(tB,D.iz,700,D.cls):0),x=ordX(al,ax,w);
     xfB(ctx,'sgCap','Caption line',x,y,w,D.ih);let cx=x;
-    if(fl){cx+=miniFlag(ctx,fl,cx,y,D.ih)+Math.round(D.ih*.35);}if(bd){cx+=miniBadge(ctx,bd,cx,y,D.ih,T)+Math.round(D.ih*.35);}
+    if(fl){cx+=miniFlag(ctx,fl,cx,y,D.ih,T)+Math.round(D.ih*.3);}if(bd){cx+=miniBadge(ctx,bd,cx,y,D.ih,T)+Math.round(D.ih*.3);}
     const base=y+D.ih/2+D.iz*.36;proText(ctx,tA,cx,base,D.iz,{ls:D.cls,blur:8*k});cx+=twOf(tA,D.iz,700,D.cls);
     if(tB){cx+=Math.round(18*k);ctx.fillStyle='rgba(255,255,255,.85)';ctx.fillRect(cx,Math.round(y+D.ih/2),Math.round(D.rule),Math.max(2,Math.round(2*k)));cx+=Math.round(D.rule)+Math.round(18*k);proText(ctx,tB,cx,base,D.iz,{ls:D.cls,blur:8*k});}
     xfE(ctx);y+=D.ih+D.g;}

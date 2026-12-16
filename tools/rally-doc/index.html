@@ -1010,7 +1010,7 @@ function inspector(){
         `<div style="margin-top:8px">${seg('coverHeader', D.settings.coverHeader === false ? 0 : 1, [[0,'No header on cover'],[1,'Header on cover']])}</div>`) +
       sec('Rally', `<div class="row"><button class="sbtn acc" data-act="rallyLoad">Use a rally from the library…</button><button class="sbtn" data-act="rallySave">Save this rally</button></div>`) +
       sec('Templates', `<div class="row"><button class="sbtn acc" data-act="rtSave">Save as rally template…</button><button class="sbtn" data-act="tplSave">Make this the standard layout</button></div><div class="muted" style="margin-top:6px">A rally template is this whole document, ready to start the next edition from (<b>New</b> in the top bar). The standard layout keeps the sections with the content emptied.</div>`) +
-      sec('Stats tables', `<div class="row"><button class="sbtn acc" data-act="statsUpd">Update stats tables</button></div><div class="muted" style="margin-top:6px">Refills <b>past winners</b>, <b>results</b> and <b>starting positions in this rally</b> for this document's rally, and puts in the latest <b>lasts</b> and <b>all-time</b> tables (as of Sardegna 2026), with flags and logos.</div>`) +
+      sec('Stats tables', `<div class="row"><button class="sbtn acc" data-act="statsUpd">Update stats tables</button></div><div class="muted" style="margin-top:6px">Refills <b>past winners</b>, <b>results</b> and <b>starting positions in this rally</b> for this document's rally, and puts in the latest <b>lasts</b> (as of Sardegna 2026) and <b>all-time</b> tables (drivers from juwra.com${HIST.alltime && HIST.alltime.updated ? ', ' + HIST.alltime.updated : ''}, the top of each list plus this document's drivers; constructors as of Sardegna 2026), with flags and logos.</div>`) +
       sec('Flags', fld('Style', seg('flagStyle', st.flagStyle || 'tile', [['tile','Graphic package'],['flat','Plain']])) +
         `<div class="muted">Graphic package = the tilted, glossy tiles from your points template.</div>`) +
       sec('', `<div class="muted">Click any block on the page to edit its options here. Select text to get bold, superscript and colours. Type straight onto the page.<br><br>Shortcuts: <span class="kbd">Ctrl+Z</span> undo, <span class="kbd">Ctrl+V</span> pastes a picture as a new block, <span class="kbd">Del</span> removes the selected block.</div>`);
@@ -2278,8 +2278,31 @@ function histGrid(kind, field, years, R){
     rows:[[C('#', {fill:G, bold:true}), C('Driver', {span:3, fill:G, bold:true}), ...years.map(y => C(String(y), {fill:G, bold:true})), ...ex.map(h => C(h, {fill:G, bold:true}))], ...rows]};
 }
 const lastsEmpty = b => b.rows.every(r => r.every(c => { const t = plain(c.html); return !t || /^\d+$|^#$|^Driver$|^Team$|^Colours$|^Last |LASTS/.test(t); }));
-function alltimeGrid(kind){
-  const A = (HIST.alltime || {})[kind]; if(!A) return null;
+/* the document's own field: its driver cards plus the drivers in its results / starting-position tables
+   (the default field when it has neither), each with its make */
+function docField(doc){
+  const bl = doc.blocks || [], seen = new Map();
+  const add = (name, brand) => {
+    const n = plain(name || '').trim(); if(!/\p{L}{2}/u.test(n) || /^driver name$/i.test(n)) return;
+    const k = hkey(n), p = seen.get(k);
+    if(!p) seen.set(k, {name:n, brand:brand || histPerson(n).badge}); else if(brand && !p.brand) p.brand = brand;
+  };
+  bl.forEach(b => { if(b.type === 'driver') add(b.drv, b.brand); });
+  bl.forEach(b => {
+    if(b.type !== 'table' || !/\|(Best|DNFs \/SRs|Lowest)\|/.test(histHeadTxt(b))) return;
+    b.rows.slice(histHead(b) + 1).forEach(r => { const bc = r.find(c => c.badge); add(r.slice(1).map(c => plain(c.html)).find(t => /\p{L}{2}/u.test(t)), bc ? bc.badge : ''); });
+  });
+  if(!seen.size) (HIST.field || []).forEach(([, , badge, name]) => add(name, badge));
+  return [...seen.values()];
+}
+const MAKE_OF = {gr:'toyota', gazoo:'toyota', tgr:'toyota', msport:'ford', mspt:'ford', m:'ford'};
+const makeKey = t => { const f = fold(t || ''); if(/m sport|^ford/.test(f)) return 'ford'; const w = f.split(' ')[0]; return MAKE_OF[w] || w; };
+/* all-time drivers' table, laid out from the full juwra.com lists in static/history.js (build_alltime.py): the top of
+   each list, then every driver of this document further down it, in black; the others in grey. Each list is one box,
+   with no lines inside it. (The teams branch is unused while the constructors' table is the saved one.) */
+const AT = {drivers:{top:5, rank:6.3, name:18, val:6.3, gap:5.3}, teams:{top:10, rank:3.9, name:19, val:6.1, gap:5.1}};
+/* the constructors' table: the saved Sardegna 2026 table as it was, a logo cell before every name */
+function alltimeGridSaved(kind, A){
   const starts = [0, 5, 10], icon = t => kind === 'teams' ? {badge:(() => { const f = fold(t); const w = /m sport|^ford/.test(f) ? 'ford' : f.split(' ')[0]; return BADGES[w] ? w : ''; })()} : {flag:histPerson(t).flag};
   const rows = A.rows.map(r => {
     const out = []; let col = 0;
@@ -2287,7 +2310,6 @@ function alltimeGrid(kind){
       const {t, ...o} = c, span = o.span || 1;
       if(span > 1){ out.push(C(esc(t), {...o, span:span + 1})); col += span; continue; }
       if(starts.includes(col - 1)){
-        // a flag / logo cell before the name, with the name cell's top / bottom lines and no side lines
         const nb = o.bd || {}, ic = t ? icon(t) : {};
         out.push(C('', {...ic, align:'center', nw:true, bd:{t:nb.t || null, b:nb.b || null, l:null, r:null}}), C(esc(t), o));
       }
@@ -2298,6 +2320,49 @@ function alltimeGrid(kind){
   });
   const cols = []; A.cols.forEach((w, i) => { if(starts.includes(i - 1)) cols.push(2.9); cols.push(w); });
   return {type:'table', width:Math.min(100, (A.width || 84) + 8), size:A.size || 8, nowrap:true, cols, rows, ...(A.heights ? {heights:clone(A.heights)} : {})};
+}
+function alltimeGrid(kind, doc){
+  const A = (HIST.alltime || {})[kind]; if(!A) return null;
+  if(!Array.isArray(A)) return A.rows ? alltimeGridSaved(kind, A) : null;
+  const S = AT[kind], teams = kind === 'teams', field = docField(doc || {blocks:[]});
+  const mine = new Set(teams ? field.map(f => makeKey(f.brand)).filter(Boolean) : field.map(f => hkey(f.name)));
+  const keyOf = e => teams ? makeKey(e[3]) : hkey(e[1]);
+  const pick = list => {
+    const out = list.slice(0, S.top), have = new Set(out.map(keyOf));
+    list.slice(S.top).forEach(e => { const k = keyOf(e); if(mine.has(k) && (!teams || !have.has(k))){ out.push(e); have.add(k); } });
+    return out;
+  };
+  const L = [8, '000000'], none = {t:null, l:null, b:null, r:null}, H = [227, 'atLeast'];
+  const gap = () => C('', {bd:{...none}});
+  const rows = [], heights = [];
+  A.forEach((band, bi) => {
+    if(bi){ rows.push(band.flatMap((_, j) => [...(j ? [gap()] : []), ...[0, 1, 2, 3].map(() => C('', {bd:{...none}}))])); heights.push([...H]); }
+    rows.push(band.flatMap(([title], j) => [...(j ? [gap()] : []),
+      C(esc(title), {span:4, fill:'FC4C01', color:'000000', bold:true, align:'center', nw:true, bd:{t:L, l:L, b:L, r:L}})]));
+    heights.push([...H]);
+    const lists = band.map(([, list]) => pick(list)), n = Math.max(...lists.map(l => l.length));
+    for(let i = 0; i < n; i++){
+      const last = i === n - 1, b = last ? L : null;
+      rows.push(lists.flatMap((l, j) => {
+        const e = l[i], cells = [];
+        if(j) cells.push(gap());
+        if(!e){
+          cells.push(C('', {nw:true, bd:{t:null, l:L, b, r:null}}), C('', {nw:true, bd:{t:null, l:null, b, r:null}}), C('', {nw:true, bd:{t:null, l:null, b, r:null}}), C('', {nw:true, bd:{t:null, l:null, b, r:L}}));
+          return cells;
+        }
+        const color = mine.has(keyOf(e)) ? '000000' : '808080', prev = l[i - 1];
+        const ic = teams ? {badge:BADGES[makeKey(e[3])] ? makeKey(e[3]) : ''} : {flag:histPerson(e[1]).flag || (FLAGS[e[3]] ? e[3] : '')};
+        cells.push(C(prev && prev[0] === e[0] ? '' : String(e[0]), {color, align:'center', nw:true, bd:{t:null, l:L, b, r:null}}),
+          C('', {...ic, align:'center', nw:true, bd:{t:null, l:null, b, r:null}}),
+          C(esc(e[1]), {color, align:'left', nw:true, bd:{t:null, l:null, b, r:null}}),
+          C(esc(String(e[2])), {color, align:'center', nw:true, bd:{t:null, l:null, b, r:L}}));
+        return cells;
+      }));
+      heights.push([...H]);
+    }
+  });
+  const cols = A[0].flatMap((_, j) => [...(j ? [S.gap] : []), S.rank, 2.9, S.name, S.val]);
+  return {type:'table', width:Math.min(100, Math.round(cols.reduce((a, w) => a + w, 0))), size:8, nowrap:true, borders:'none', cols, rows, heights};
 }
 /* ---------- past winners: the newest list for the document's rally — a saved winners template, the rally library's
    historic tables, the 2026 rally document's list (converted), else the stats database — in the flag + logo format,
@@ -2404,7 +2469,7 @@ function fillStats(doc, opts = {}){
     const kind = b.rows[0].some(c => /constructor|titles/i.test(plain(c.html))) ? 'teams' : 'drivers';
     const empty = b.rows.slice(1).every(r => r.every(c => !plain(c.html)));
     if(!opts.force && !empty && icons(b)) return;
-    const g = alltimeGrid(kind); if(g){ bl[i] = {...g, id:b.id}; done.push('all-time ' + (kind === 'teams' ? 'constructors' : 'drivers')); }
+    const g = alltimeGrid(kind, doc); if(g){ bl[i] = {...g, id:b.id}; done.push('all-time ' + (kind === 'teams' ? 'constructors' : 'drivers')); }
   });
   return {rally:R ? R.name : '', years, done};
 }

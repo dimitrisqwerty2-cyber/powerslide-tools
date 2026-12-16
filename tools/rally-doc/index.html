@@ -1010,7 +1010,7 @@ function inspector(){
         `<div style="margin-top:8px">${seg('coverHeader', D.settings.coverHeader === false ? 0 : 1, [[0,'No header on cover'],[1,'Header on cover']])}</div>`) +
       sec('Rally', `<div class="row"><button class="sbtn acc" data-act="rallyLoad">Use a rally from the library…</button><button class="sbtn" data-act="rallySave">Save this rally</button></div>`) +
       sec('Templates', `<div class="row"><button class="sbtn acc" data-act="rtSave">Save as rally template…</button><button class="sbtn" data-act="tplSave">Make this the standard layout</button></div><div class="muted" style="margin-top:6px">A rally template is this whole document, ready to start the next edition from (<b>New</b> in the top bar). The standard layout keeps the sections with the content emptied.</div>`) +
-      sec('Stats tables', `<div class="row"><button class="sbtn acc" data-act="statsUpd">Update stats tables</button></div><div class="muted" style="margin-top:6px">Refills <b>past winners</b>, <b>results</b> and <b>starting positions in this rally</b> for this document's rally, and puts in the latest <b>lasts</b> (as of Sardegna 2026) and <b>all-time</b> tables (drivers from juwra.com${HIST.alltime && HIST.alltime.updated ? ', ' + HIST.alltime.updated : ''}, the top of each list plus this document's drivers; constructors as of Sardegna 2026), with flags and logos.</div>`) +
+      sec('Stats tables', `<div class="row"><button class="sbtn acc" data-act="statsUpd">Update stats tables</button><button class="sbtn" data-act="atDrvUpd">Update all-time drivers only</button></div><div class="muted" style="margin-top:6px">Refills <b>past winners</b>, <b>results</b> and <b>starting positions in this rally</b> for this document's rally, and puts in the latest <b>lasts</b> (as of Sardegna 2026) and <b>all-time</b> tables (drivers from juwra.com${HIST.alltime && HIST.alltime.updated ? ', ' + HIST.alltime.updated : ''}, the top of each list plus this document's drivers; constructors as of Sardegna 2026), with flags and logos.</div>`) +
       sec('Flags', fld('Style', seg('flagStyle', st.flagStyle || 'tile', [['tile','Graphic package'],['flat','Plain']])) +
         `<div class="muted">Graphic package = the tilted, glossy tiles from your points template.</div>`) +
       sec('', `<div class="muted">Click any block on the page to edit its options here. Select text to get bold, superscript and colours. Type straight onto the page.<br><br>Shortcuts: <span class="kbd">Ctrl+Z</span> undo, <span class="kbd">Ctrl+V</span> pastes a picture as a new block, <span class="kbd">Del</span> removes the selected block.</div>`);
@@ -1344,6 +1344,16 @@ async function inspAct(act, v, el){
       if(!confirm((nm ? `Fill the past winners, results and starting-position tables with ${nm}'s history` : 'This document\'s rally isn\'t in the history (set the header to the rally name)') + ', and replace the lasts and all-time tables with the latest ones?')) return;
       let r; commit(() => { r = fillStats(D, {force:true}); });
       return toast(r.done.length ? 'Updated ' + [...new Set(r.done)].join(', ') + (r.rally ? ' — ' + r.rally + (r.years.length ? ' ' + r.years[0] + '–' + r.years[r.years.length - 1] : '') : '') : 'No stats tables found in this document', !r.done.length);
+    }
+    case 'atDrvUpd': {
+      // only the all-time drivers' table: every other table (the constructors' one too) stays as it is
+      let n = 0;
+      commit(() => D.blocks.forEach((x, i) => {
+        if(x.type !== 'table' || !x.rows || !x.rows[0]) return;
+        if(!/^Most /.test(plain((x.rows[0][0] || {}).html)) || x.rows[0].some(c => /constructor|titles/i.test(plain(c.html)))) return;
+        const g = alltimeGrid('drivers', D); if(g){ D.blocks[i] = {...g, id:x.id}; n++; }
+      }));
+      return toast(n ? `Updated the all-time drivers' table (${docField(D).length} drivers from this document)` : 'No all-time drivers\' table in this document', !n);
     }
     case 'blkTpl': return saveBlockTpl(b);
     case 'blkDup': return dupBlock(b.id);

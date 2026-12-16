@@ -608,7 +608,8 @@
           <div><label>Car number <small>(the big one behind)</small></label><input data-p="num" placeholder="33"></div>
           <div><label>Big number</label><select data-p="bigNum"><option value="outline">Outline</option><option value="fill">Solid (see-through)</option><option value="off">Off</option></select></div>
           <div style="grid-column:1/-1"><label>Line under the name <small>(regular weight, empty = none)</small></label><input data-p="line" placeholder="Signs a two-year deal with the team"></div>
-          <div><label>Colour block behind the name</label><select data-p="slab"><option value="brand">Car brand colour</option><option value="accent">Accent (gold / brand kit)</option><option value="strip">Theme strip</option><option value="white">White</option><option value="black">Black</option><option value="none">None</option></select></div>
+          <div><label>Colour block behind the name</label><select data-p="slab"><option value="brand">Car brand colour</option><option value="accent">Accent (gold / brand kit)</option><option value="strip">Theme strip</option><option value="white">White</option><option value="black">Black</option><option value="custom">Custom colour →</option><option value="none">None</option></select></div>
+          <div><label>Custom block colour</label><input type="color" data-p="slabCol" value="#1d3a8a" title="Used when the block is set to Custom colour; picking one switches it on"></div>
           <div><label>Key facts (the rows)</label><select data-p="table"><option value="strip">Side by side</option><option value="panel">Spec card</option><option value="list">Spec list</option><option value="cells">Game-screen cells</option><option value="off">Don't show</option></select></div>
           <div><label>Text side / height</label><div style="display:flex;gap:4px"><select data-p="side"><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select><select data-p="vpos"><option value="bottom">Bottom</option><option value="center">Middle</option><option value="top">Top</option></select></div></div>
           <div><label>Size</label><input type="range" data-p="size" min="50" max="150"></div>
@@ -2703,7 +2704,7 @@ const PRO_DEFAULT={
   weather:{head:'Weekend weather',sub:'Olbia',fade:55},
   stagemap:{caption:'Rally Italia Sardegna • 2026',name:'SS3 Monte Lerno',pills:'SS3, {km}, Gravel',big:'Friday · 09:05',foot:'Every stage, every corner: powerslideblog.com',style:'navy',route:'#fe4d02',markers:true,zoom:0,mx:0,my:0},
   poll:{kicker:'Your prediction',question:'Who wins Rally Japan?',zone:'bottom',fade:45},
-  signing:{kicker:'Confirmed',above:'2027 season',first:'Elfyn',last:'Evans',flag:'',badge:'toyota',num:'33',team:'Toyota Gazoo Racing WRT',line:'',slab:'brand',bigNum:'outline',table:'strip',side:'left',vpos:'bottom',size:100,fade:70},
+  signing:{kicker:'Confirmed',above:'2027 season',first:'Elfyn',last:'Evans',flag:'',badge:'toyota',num:'33',team:'Toyota Gazoo Racing WRT',line:'',slab:'brand',slabCol:'#1d3a8a',bigNum:'outline',table:'strip',side:'left',vpos:'bottom',size:100,fade:70},
   milestone:{kicker:'Milestone',num:'100',suffix:'th',label:'WRC starts',name:'Elfyn Evans',flag:'',badge:'toyota',line:'Rally Japan 2026',side:'left',vpos:'center',numStyle:'gold',size:100,fade:65}
 };
 let PRO_RECTS=[],SLOT_RECTS=[],PRO_OFF={},PRO_CROP=[],SLOT_LOAD=0;
@@ -3565,7 +3566,7 @@ function drawSigning(ctx,st,T){
   const rows=sg.table==='off'?[]:st.rows.map((r,i)=>({l:(r.name||'').trim(),v:(r.b||'').trim(),f:r.flag==='-'?'':(r.flag||DRIVER_FOLD[fold(r.b)]||''),b:BADGES[(r.badge||'').split('+')[0]]?r.badge:'',gold:i===st.hl})).filter(r=>r.l||r.v).slice(0,5);
   const x0=PX0(),x1=PX1(),tall=FMT==='story'||FMT==='ig',bw=side==='center'||tall?Math.round((XR-X0)*(tall?.92:.86)):Math.round((XR-X0)*.6),bx=side==='right'?XR-bw:side==='center'?Math.round((X0+XR-bw)/2):X0,ax=side==='center'?(X0+XR)/2:side==='right'?XR:X0,al=side;
   // slab colour: the car brand's, the accent, the theme strip or none; text on it dark or light to suit
-  const slabC=sg.slab==='none'?null:sg.slab==='accent'?acc:sg.slab==='strip'?T.strip[0]:sg.slab==='white'?'#f4f4f2':sg.slab==='black'?'#0c0c0e':(bd?(TEAM_OVR[bd]||BADGES[bd].bg[0]):acc);
+  const slabC=sg.slab==='none'?null:sg.slab==='custom'?(sg.slabCol||'#1d3a8a'):sg.slab==='accent'?acc:sg.slab==='strip'?T.strip[0]:sg.slab==='white'?'#f4f4f2':sg.slab==='black'?'#0c0c0e':(bd?(TEAM_OVR[bd]||BADGES[bd].bg[0]):acc);
   const slabInk=slabC&&/^#/.test(slabC)&&lum(hexRgb(slabC))>.6?'#141416':'#ffffff';
   let sc=(sg.size||100)/100,D;
   const measure=()=>{
@@ -3576,9 +3577,9 @@ function drawSigning(ctx,st,T){
       return icw+capW+(capT.length===2?rule+36*k:0)<=bw;};
     while(!capFit()&&iz>10)iz--;
     const ch=capT.length||icw?ih:0;
-    let lz=last?Math.round(215*k*sc):0;while(lz>24&&twOf(last,lz)>bw*.92)lz-=3;
+    let lz=last?Math.round(165*k*sc):0;while(lz>24&&twOf(last,lz)>bw*.92)lz-=3;
     let fz=first?Math.round(Math.max(lz*.42,60*k*sc)):0;while(fz>16&&twOf(first,fz,400)>bw*.92)fz-=2;
-    const pv=Math.round((lz||fz)*.16),ng=Math.round(fz*.12),slabH=(fz||lz)?pv*2+(fz?Math.round(fz*.74):0)+(fz&&lz?ng:0)+(lz?Math.round(lz*.73):0):0;
+    const pv=Math.round((lz||fz)*.16),ng=Math.round(fz*.12)+(/[\u0300-\u030C]/.test(last.normalize('NFD'))?Math.round(lz*.16):0),slabH=(fz||lz)?pv*2+(fz?Math.round(fz*.74):0)+(fz&&lz?ng:0)+(lz?Math.round(lz*.73):0):0;
     const nameW=Math.max(fz?twOf(first,fz,400):0,lz?twOf(last,lz):0);
     let lnz=line?Math.round(34*k*sc):0;while(lnz>12&&twOf(line,lnz,400)>bw)lnz--;
     const tw=bw,th=rows.length?drawInfoTable(ctx,T,rows,0,0,{w:tw,sc,look:sg.table||'strip'},true):0;
@@ -3587,7 +3588,9 @@ function drawSigning(ctx,st,T){
   };
   measure();while(D.H>p1-p0-2*m&&sc>.3){sc*=.92;measure();}
   const top=Math.round(sg.vpos==='top'?p0+m:sg.vpos==='center'?p0+(p1-p0-D.H)/2:p1-m-D.H),a=(sg.fade||0)/100;
-  if(side==='left')shadePic(ctx,a,'x',x0,Math.min(x1,bx+bw+320*k));else if(side==='right')shadePic(ctx,a,'x',x1,Math.max(x0,bx-320*k));else shadePic(ctx,a,'y',p1,Math.max(p0,top-240*k));
+  // the shade comes from the edge the text sits on: top or bottom fade vertically, a centred block fades from its side
+  if(sg.vpos==='top')shadePic(ctx,a,'y',p0,Math.min(p1,top+D.H+260*k));else if(sg.vpos!=='center'||side==='center')shadePic(ctx,a,'y',p1,Math.max(p0,top-260*k));
+  else if(side==='left')shadePic(ctx,a,'x',x0,Math.min(x1,bx+bw+320*k));else shadePic(ctx,a,'x',x1,Math.max(x0,bx-320*k));
   // the giant number, outlined, behind everything on the text side
   if(num&&sg.bigNum!==false&&sg.bigNum!=='off'){let nz=Math.round((p1-p0)*.95);while(nz>60&&twOf(num,nz)>(x1-x0)*.55)nz-=8;
     const nw=twOf(num,nz),nh=Math.round(nz*.73),nx=side==='right'?x0+Math.round(40*k):side==='center'?Math.round((x0+x1-nw)/2):x1-nw-Math.round(40*k),ny=Math.round((p0+p1+nh)/2);
@@ -5031,7 +5034,8 @@ async function colExport(scale){
   initCollageUI(cv,toCanvas);
   // brand kit
   $('look').addEventListener('input',lookUI);
-  $('xtabUI').addEventListener('input',()=>redraw());$('xtabUI').addEventListener('change',()=>redraw());
+  $('xtabUI').addEventListener('input',()=>redraw());
+document.querySelector('#proUI [data-pro="signing"] [data-p="slabCol"]').addEventListener('input',()=>{document.querySelector('#proUI [data-pro="signing"] [data-p="slab"]').value='custom';});$('xtabUI').addEventListener('change',()=>redraw());
   $('brandUI').addEventListener('input',()=>{brandUI();redraw();});$('brandUI').addEventListener('change',()=>redraw());
   // preview / head to head / podium / driver card: settings, picture places, dragging
   $('proUI').addEventListener('input',e=>{if(e.target.dataset.p!==undefined)redraw();});

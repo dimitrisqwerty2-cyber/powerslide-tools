@@ -742,7 +742,7 @@ function starter(){
 let D, NAME;
 const S = {sel:null, cell:null, zoom:1, hist:[], fut:[], typing:false};
 function snapshot(){ S.hist.push(JSON.stringify(D)); if(S.hist.length > 80) S.hist.shift(); S.fut = []; }
-function commit(fn, opts={}){ snapshot(); fn(); paginate(); render(); if(!opts.keepInsp) inspector(); dirty(); }
+function commit(fn, opts={}){ snapshot(); fn(); syncCardTables(D); paginate(); render(); if(!opts.keepInsp) inspector(); dirty(); }
 /* ---------- automatic page breaks ----------
    Blocks are measured off-screen at the real page width; a break goes in wherever the next
    block would not fit. Facts lists and text split between items / paragraphs (numbering
@@ -845,8 +845,9 @@ document.addEventListener('focusout', e => {
   setTimeout(() => {
     if(document.activeElement && document.activeElement.closest && document.activeElement.closest('#pages .ed')) return;
     const before = JSON.stringify(D.blocks.map(b => [b.id, b.type, b.items && b.items.length]));
+    const synced = syncCardTables(D);
     paginate();
-    if(JSON.stringify(D.blocks.map(b => [b.id, b.type, b.items && b.items.length])) !== before){ render(); dirty(); }
+    if(synced || JSON.stringify(D.blocks.map(b => [b.id, b.type, b.items && b.items.length])) !== before){ render(); dirty(); }
   }, 150);
 });
 function undo(){ if(!S.hist.length) return; S.fut.push(JSON.stringify(D)); D = JSON.parse(S.hist.pop()); render(); inspector(); dirty(); }
@@ -2305,6 +2306,92 @@ function docField(doc){
   if(!seen.size) (HIST.field || []).forEach(([, , badge, name]) => add(name, badge));
   return [...seen.values()];
 }
+/* the driver cards, in car-number order: [num, flag, badge, name] (name as the history spells it, else as on the card) */
+function cardField(doc){
+  const seen = new Set(), out = [];
+  const known = k => { for(const r of [...((HIST.lasts || {}).drivers || []), ...(HIST.field || [])]) if(hkey(r[3]) === k) return r[3]; return ''; };
+  (doc.blocks || []).forEach(b => {
+    if(b.type !== 'driver') return;
+    const n = plain(b.drv || '').trim(); if(!/\p{L}{2}/u.test(n) || /^driver name$/i.test(n)) return;
+    const k = hkey(n); if(seen.has(k)) return; seen.add(k);
+    const p = histPerson(n);
+    out.push([plain(b.num || '').trim(), b.drvFlag || p.flag, b.brand || p.badge, known(k) || n]);
+  });
+  const nv = s => /^\d+$/.test(s) ? +s : Infinity;
+  return out.map((f, i) => [f, i]).sort((a, b) => nv(a[0][0]) - nv(b[0][0]) || a[1] - b[1]).map(x => x[0]);
+}
+/* results, starting positions and driver lasts follow the driver cards: one row per card, in car-number order.
+   A driver already in a table keeps their row (and anything typed in it); a new one gets the history's figures. */
+function syncCardTables(doc){
+  const field = cardField(doc); if(!field.length) return false;
+  const R = (HIST.rallies || {})[rallyId(docRally(doc))], L = (HIST.lasts || {}).drivers || [];
+  const nameOf = r => r.slice(1).map(c => plain(c.html)).find(t => /\p{L}{2}/u.test(t)) || '';
+  // a row's cells by the column heading above them (spans counted)
+  const cellsOf = (head, r) => { const m = {}; let ri = 0; head.forEach(c => { m[plain(c.html)] = r[ri]; ri += c.span || 1; }); return m; };
+  let changed = false;
+  const out = [];
+  (doc.blocks || []).forEach(b => {
+    out.push(b);
+    if(b.type !== 'table' || !b.rows) return;
+    const h = histHead(b); if(h < 0) return;
+    const headRow = b.rows[h], head = headRow.map(c => plain(c.html));
+    if(head[0] !== '#' || head[1] !== 'Driver') return;
+    const ht = '|' + head.join('|') + '|';
+    let kind;
+    if(/\|(Best|DNFs \/SRs)\|/.test(ht)) kind = 'res';
+    else if(/\|Lowest\|/.test(ht) && /\|Highest\|/.test(ht)) kind = 'start';
+    else if(head.includes('Last Win') && head.includes('Last Podium')) kind = 'lasts';
+    else return;
+    // the driver rows run from the header to the next title / header row (an old combined lasts table has the constructors below)
+    let end = h + 1;
+    while(end < b.rows.length && b.rows[end].length > 1 && !b.rows[end].some(c => /^(Team|Driver|#|Colours)$/i.test(plain(c.html)))) end++;
+    const tail = b.rows.slice(end);
+    const old = new Map(b.rows.slice(h + 1, end).map(r => [hkey(nameOf(r)), r]).filter(([k]) => k));
+    const years = head.filter(t => /^\d{4}$/.test(t)).map(Number), heads = head.slice(2);
+    const fresh = f => {
+      if(kind !== 'lasts') return histGrid(kind, [f], years, R).rows[1];
+      const d = L.find(r => hkey(r[3]) === hkey(f[3]));
+      const r = lastsGrid('', true, heads, [[f[0], f[1], f[2], f[3], d ? d[4] : heads.map(() => '')]]).rows[2];
+      // not in the saved lasts: blank white cells to fill in, not the green 'never' ones
+      return d ? r : r.map((c, i) => i < 4 ? c : {...c, fill:''});
+    };
+    const isNew = (headRow[1].span || 1) === 3;
+    if(isNew){
+      const rows = field.map(f => {
+        const r = old.get(hkey(f[3])); if(!r) return fresh(f);
+        const n = clone(r); n[0] = {...n[0], html:esc(f[0])};
+        if(n[1] && 'flag' in n[1] && f[1]) n[1] = {...n[1], flag:f[1]};
+        if(n[2] && 'badge' in n[2] && f[2]) n[2] = {...n[2], badge:f[2]};
+        return n;
+      });
+      const next = [...b.rows.slice(0, h + 1), ...rows, ...tail];
+      if(JSON.stringify(next) !== JSON.stringify(b.rows)){ b.rows = next; changed = true; }
+      return;
+    }
+    // an old-layout table (no flag / logo columns): rebuilt in the current layout, keeping what was in each driver's row
+    const g = kind === 'lasts' ? lastsGrid('', true, heads, []) : histGrid(kind, [], years, R);
+    const gHead = g.rows[kind === 'lasts' ? 1 : 0];
+    const rows = field.map(f => {
+      const n = fresh(f), r = old.get(hkey(f[3])); if(!r) return n;
+      const was = cellsOf(headRow, r);
+      let ci = 0;
+      gHead.forEach(c => { const t = plain(c.html), w = was[t];
+        if(t !== '#' && t !== 'Driver' && w && plain(w.html)){
+          const v = plain(w.html);
+          n[ci] = {...n[ci], html:w.html, fill:kind === 'res' ? histFill(v) : kind === 'start' ? startFill(v) : ''};
+        }
+        ci += c.span || 1; });
+      return n;
+    });
+    const nb = {...b, cols:g.cols, rows:[...b.rows.slice(0, h).filter(r => r.length === 1), gHead, ...rows]};
+    delete nb.borders;
+    out[out.length - 1] = nb; changed = true;
+    // the constructors' part of an old combined lasts table stays as it was, as its own table just below
+    if(tail.some(r => r.some(c => plain(c.html)))){ out.push({type:'spacer', h:10, id:uid()}, {...b, id:uid(), rows:tail}); }
+  });
+  if(changed) doc.blocks = out;
+  return changed;
+}
 const MAKE_OF = {gr:'toyota', gazoo:'toyota', tgr:'toyota', msport:'ford', mspt:'ford', m:'ford'};
 const makeKey = t => { const f = fold(t || ''); if(/m sport|^ford/.test(f)) return 'ford'; const w = f.split(' ')[0]; return MAKE_OF[w] || w; };
 /* all-time drivers' table, laid out from the full juwra.com lists in static/history.js (build_alltime.py): the top of
@@ -2822,7 +2909,9 @@ async function importDialog(){
 async function openProject(n){
   D = await api('/api/project?name=' + encodeURIComponent(n)); NAME = n;
   S.hist = []; S.fut = []; S.sel = null; S.cell = null;
+  const synced = syncCardTables(D); if(synced) paginate();
   $('#projName').value = NAME; render(); inspector(); $('#saved').textContent = 'Saved';
+  if(synced) dirty();
 }
 async function exportDialog(){
   const j = await api('/api/projects');

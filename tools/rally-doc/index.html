@@ -1206,7 +1206,44 @@ function deleteCol(b, at){
   });
 }
 function blankRowLike(b, row){
-  return row.map(c => ({html:'', span:c.span, fill:c.fill, color:c.color, bold:c.bold, align:c.align, ...('flag' in c ? {flag:''} : {}), ...('badge' in c ? {badge:''} : {})}));
+  // every bit of formatting (fill, text colour, bold, alignment, size, borders, no-wrap) — only the content goes
+  return row.map(c => {
+    const n = clone(c);
+    n.html = ''; delete n.hidden; delete n.rowspan; delete n.cont;
+    if('flag' in c) n.flag = ''; if('badge' in c) n.badge = '';
+    if(c.hidden) n.span = c.span || 1;
+    return n;
+  });
+}
+/* is this row a heading row (title across the table, or all bold)? new rows copy a body row instead when there is one */
+function headingRow(row){
+  const v = row.filter(c => !c.hidden), t = v.filter(c => (c.html || '').replace(/<[^>]*>|&nbsp;|\s/g, ''));
+  return v.length === 1 && (v[0].span || 1) > 1 || (t.length > 0 && t.every(c => c.bold));
+}
+/* add n rows at index `at`, formatted like the row at `like` (or its body neighbour), keeping row heights in step */
+function addRowsLike(b, at, n, like){
+  if(headingRow(b.rows[like])){
+    const alt = at > like ? like + 1 : like - 1;
+    if(b.rows[alt] && !headingRow(b.rows[alt])) like = alt;
+  }
+  const rows = b.rows, end = at >= rows.length, start = at === 0;
+  const made = Array.from({length:n}, () => blankRowLike(b, rows[like]));
+  if(Array.isArray(b.heights)) b.heights.splice(at, 0, ...made.map(() => clone(b.heights[like] ?? null)));
+  // copy one edge (t or b) of every cell of row `to` from the same edge of row `from` (rows of the same shape only)
+  const edge = (to, from, k) => { if(!to || !from || to.length !== from.length) return;
+    to.forEach((c, j) => { if(c.bd && from[j].bd) c.bd = {...c.bd, [k]:clone(from[j].bd[k])}; }); };
+  if(end){
+    // the old last row stops being the bottom: it takes the inner bottom edge of the row above it
+    edge(rows[rows.length - 1], rows[rows.length - 2], 'b');
+  } else if(start){
+    edge(rows[0], rows[1], 't');
+  } else {
+    // inside the table: the new rows' top / bottom edges match the rows they sit between
+    const up = rows[at - 1], down = rows[at];
+    made.forEach(r => { if(up.length !== r.length || down.length !== r.length) return;
+      r.forEach((c, j) => { if(c.bd && up[j].bd && down[j].bd) c.bd = {...c.bd, t:clone(up[j].bd.b), b:clone(down[j].bd.t)}; }); });
+  }
+  rows.splice(at, 0, ...made);
 }
 /* ---- flag / logo columns: which grid column holds flags or logos (worked out from what's in it) ---- */
 function colRole(b, g){
@@ -1279,7 +1316,7 @@ function pasteGrid(b, r0, c0, grid, rich){
     if(grid.length === 1 && grid[0].length === 1 && many.length > 1) many.forEach(([r, ci]) => put(r, ci, grid[0][0]));  // one value fills the selection
     else grid.forEach((vals, k) => {
       const r = r0 + k;
-      if(!b.rows[r]) b.rows.push(blankRowLike(b, b.rows[b.rows.length - 1]));
+      if(!b.rows[r]) addRowsLike(b, b.rows.length, 1, b.rows.length - 1);
       const g = gridOf(b.rows[r]); let i = g.findIndex(x => x.start <= g0 && x.start + x.span > g0);
       vals.forEach(v => {
         // plain text (from Excel) steps over the flag / logo columns: they fill themselves from the names
@@ -1390,9 +1427,9 @@ async function inspAct(act, v, el){
     case 'mergeR': return C_(() => { const row = b.rows[S.cell.r]; const c = row[S.cell.c], n = row[S.cell.c+1]; if(!n) return toast('Nothing to the right to merge with.'); c.span = (c.span||1) + (n.span||1); if(n.html) c.html += (c.html ? ' ' : '') + n.html; row.splice(S.cell.c+1, 1); });
     case 'split': return C_(() => { const row = b.rows[S.cell.r]; const c = row[S.cell.c]; c.span -= 1; row.splice(S.cell.c+1, 0, {html:'', fill:c.fill, color:c.color, bold:c.bold, align:c.align}); });
     case 'rowAbove': return C_(() => { const rs = selectedRows(b), top = rs.length ? rs[0] : S.cell.r, n = rowN();
-      b.rows.splice(top, 0, ...Array.from({length:n}, () => blankRowLike(b, b.rows[top]))); S.cell.r += n; if(S.range){ S.range.r1 += n; S.range.r2 += n; } });
+      addRowsLike(b, top, n, top); S.cell.r += n; if(S.range){ S.range.r1 += n; S.range.r2 += n; } });
     case 'rowBelow': return C_(() => { const rs = selectedRows(b), bot = rs.length ? rs[rs.length-1] : S.cell.r, n = rowN();
-      b.rows.splice(bot + 1, 0, ...Array.from({length:n}, () => blankRowLike(b, b.rows[bot]))); });
+      addRowsLike(b, bot + 1, n, bot); });
     case 'rowDel': return C_(() => { const rs = selectedRows(b); if(b.rows.length - rs.length < 1) return toast('A table needs at least one row.', true);
       rs.reverse().forEach(r => b.rows.splice(r, 1)); S.cell = null; S.range = null; S.extra = null; });
     case 'rowTitle': return C_(() => { const txt = b.rows[S.cell.r].map(c => c.html).filter(Boolean).join(' '); b.rows[S.cell.r] = [{html:txt, span:ncols(b), fill:ORANGE, color:'FFFFFF', bold:true}]; S.cell.c = 0; });
@@ -1773,14 +1810,14 @@ $('#pages').addEventListener('keydown', e => {
     if(e.key === 'Enter'){
       // Enter goes down the same column (like Excel), adding a row at the bottom
       const g = colOfCell(b, r, c); r++;
-      if(r >= b.rows.length){ commit(() => b.rows.push(blankRowLike(b, b.rows[b.rows.length - 1]))); }
+      if(r >= b.rows.length){ commit(() => addRowsLike(b, b.rows.length, 1, b.rows.length - 1)); }
       const hit = gridOf(b.rows[r]).find(x => x.start <= g && x.start + x.span > g); c = hit ? hit.i : 0;
       select(b.id, {r, c}); focusEd(b.id, `rows.${r}.${c}.html`); return;
     }
     else if(e.shiftKey){ c--; if(c < 0){ r--; c = r >= 0 ? b.rows[r].length - 1 : 0; } }
     else { c++; if(c >= b.rows[r].length){ r++; c = 0; } }
     if(r < 0) return;
-    if(r >= b.rows.length){ commit(() => b.rows.push(blankRowLike(b, b.rows[b.rows.length - 1]))); }
+    if(r >= b.rows.length){ commit(() => addRowsLike(b, b.rows.length, 1, b.rows.length - 1)); }
     while(b.rows[r][c] && b.rows[r][c].hidden && c < b.rows[r].length - 1) c++;
     select(b.id, {r, c}); focusEd(b.id, `rows.${r}.${c}.html`);
   }

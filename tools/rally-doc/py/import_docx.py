@@ -1,6 +1,9 @@
 """Turns an existing WRC preview .docx into builder blocks (title, info box, tables, facts, driver cards, pictures)."""
 import base64
+import copy
 import html
+import io
+import json
 import os
 import random
 import re
@@ -78,7 +81,8 @@ def para_text(p):
 def first_size(el, default=10):
     for r in el.iter(W + 'r'):
         sz = rpr_val(r, 'sz')
-        if isinstance(sz, str):
+        # runs that only hold a picture are shrunk to 1 pt by the exporter: they say nothing about the text size
+        if isinstance(sz, str) and para_text(r).strip():
             return int(sz) / 2
     return default
 
@@ -111,6 +115,57 @@ def image_url(doc, rid):
 
 def blips(el):
     return el.xpath('.//a:blip/@r:embed')
+
+
+# ---------------- flag / badge pictures (Word files this builder exported)
+# static/icon_prints.json = every flag (both styles) and team badge as the builder draws them, shrunk to 15x10 RGB
+_PRINTS = None
+_ICON = {}
+ICON_LIMIT = 1200   # mean squared difference per channel; real matches score < 400, anything else > 2500
+
+
+def _prints():
+    global _PRINTS
+    if _PRINTS is None:
+        _PRINTS = []
+        try:
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static', 'icon_prints.json')) as f:
+                p = json.load(f)
+            for st, d in p['flags'].items():
+                _PRINTS += [('flag', st, k, base64.b64decode(v)) for k, v in d.items()]
+            _PRINTS += [('badge', '', k, base64.b64decode(v)) for k, v in p['badges'].items()]
+        except Exception:
+            pass
+    return _PRINTS
+
+
+def icon_of(doc, rid):
+    """('flag', style, 'FR') / ('badge', '', 'toyota') for a picture the builder put in, else None"""
+    try:
+        part = doc.part.related_parts[rid]
+    except KeyError:
+        return None
+    key = str(part.partname)
+    if key not in _ICON:
+        _ICON[key] = None
+        refs = _prints()
+        if refs:
+            try:
+                from PIL import Image
+                im = Image.open(io.BytesIO(part.blob)).convert('RGB')
+                w, h = im.size
+                if 1.3 < w / h < 1.7:   # every flag and badge is 3:2
+                    px = im.resize((15, 10), Image.BOX).tobytes()
+                    d, best = min((sum((a - b) * (a - b) for a, b in zip(px, r[3])) / 450.0, r[:3]) for r in refs)
+                    if d < ICON_LIMIT:
+                        _ICON[key] = best
+            except Exception:
+                pass
+    return _ICON[key]
+
+
+def icons_in(doc, el):
+    return [x for x in (icon_of(doc, rid) for rid in blips(el)) if x]
 
 
 # ---------------- tables
@@ -182,7 +237,7 @@ def cell_borders(tc, defaults, first_row, last_row, first_col, last_col):
     return out
 
 
-def generic_table(tbl):
+def generic_table(tbl, doc=None):
     grid = [int(g.get(W + 'w') or 0) for g in tbl.findall(W + 'tblGrid/' + W + 'gridCol')]
     raw = table_grid(tbl)
     ncol = len(grid) or max(sum(c['span'] for c in r) for r in raw)
@@ -200,8 +255,13 @@ def generic_table(tbl):
         for c in r:
             ps = c['tc'].findall(W + 'p')
             h = '<br>'.join(x for x in (para_html(p, skip_bold=True) for p in ps) if x)
+            icons = icons_in(doc, c['tc']) if doc is not None and c['vm'] != 'cont' else []
+            if icons:
+                h = h.strip()   # the exporter puts a space between the picture and the text
             cell = {'html': h if c['vm'] != 'cont' else '', 'span': c['span'], 'fill': c['fill'],
                     'color': first_color(c['tc']), 'bold': all_bold(c['tc']), 'align': jc(ps[0]) if ps else 'center'}
+            for kind, _st, code in icons:
+                cell.setdefault(kind, code)
             if cell['align'] == 'justify':
                 cell['align'] = 'left'
             cell['bd'] = cell_borders(c['tc'], defaults, ri == 0, ri == len(raw) - 1, c['g'] == 0, c['g'] + c['span'] >= ncol)
@@ -241,16 +301,24 @@ def cell_lines(tc):
     return '<br>'.join(x for x in (para_html(p, skip_bold=True) for p in tc.findall(W + 'p')) if x.strip())
 
 
-def driver_card(tbl):
+def driver_card(tbl, doc=None):
     raw = table_grid(tbl)
-    tcs = lambda r: [c['tc'] for c in raw[r] if c['vm'] != 'cont']
     r0, r1 = raw[0], raw[1]
     txt = lambda tc: para_text(tc).strip()
     b = {'type': 'driver', 'num': txt(r0[0]['tc']), 'numFill': r0[0]['fill'] or '000000',
-         'numColor': first_color(r0[0]['tc']) or 'FFD400', 'drvFlag': flag_code(txt(r0[1]['tc'])),
-         'drv': html.escape(txt(r0[2]['tc'])), 'coFlag': flag_code(txt(r1[1]['tc'])), 'co': html.escape(txt(r1[2]['tc'])),
-         'drvFlagManual': True, 'coFlagManual': True, 'headFill': 'FC4C02', 'text': ''}
-    tops = [c for c in r0 if c['g'] >= 3]
+         'numColor': first_color(r0[0]['tc']) or 'FFD400', 'drvFlagManual': True, 'coFlagManual': True,
+         'headFill': 'FC4C02', 'text': ''}
+    # the builder's own export: number | badge | flag picture | name | position | points
+    built = doc is not None and len(r0) >= 6 and len(r1) >= 4 and not txt(r0[2]['tc']) and txt(r0[3]['tc'])
+    if built:
+        pic = lambda tc, kind: next((code for k, _s, code in icons_in(doc, tc) if k == kind), '')
+        b.update({'brand': pic(r0[1]['tc'], 'badge'), 'drvFlag': pic(r0[2]['tc'], 'flag'), 'drv': html.escape(txt(r0[3]['tc'])),
+                  'coFlag': pic(r1[2]['tc'], 'flag'), 'co': html.escape(txt(r1[3]['tc']))})
+        tops = [c for c in r0 if c['g'] >= 4]
+    else:
+        b.update({'drvFlag': flag_code(txt(r0[1]['tc'])), 'drv': html.escape(txt(r0[2]['tc'])),
+                  'coFlag': flag_code(txt(r1[1]['tc'])), 'co': html.escape(txt(r1[2]['tc']))})
+        tops = [c for c in r0 if c['g'] >= 3]
     b['pos'] = html.escape(txt(tops[0]['tc'])) if tops else ''
     b['pts'] = html.escape(txt(tops[-1]['tc'])) if len(tops) > 1 else ''
     r2 = raw[2]
@@ -278,14 +346,49 @@ def infobox(doc, tbl):
     return {'type': 'infobox', 'logo': logo, 'size': 10, 'rows': rows}
 
 
+def flag_style():
+    """'flat' when most flag pictures in the file are the plain ones, else the graphic package"""
+    st = [x[1] for x in _ICON.values() if x and x[0] == 'flag']
+    return 'flat' if st and st.count('flat') > len(st) / 2 else 'tile'
+
+
+def indented(p):
+    ind = p.find(W + 'pPr/' + W + 'ind')
+    v = ind.get(W + 'left') or ind.get(W + 'start') if ind is not None else None
+    return bool(v) and v.lstrip('-').isdigit() and int(v) > 0
+
+
+def keep_next(p):
+    k = p.find(W + 'pPr/' + W + 'keepNext')
+    return k is not None and k.get(W + 'val') not in ('0', 'false')
+
+
+def typed_number(p):
+    """12 for a paragraph that starts with an orange '12.' run followed by a tab (the builder's facts list)"""
+    runs = list(p.iter(W + 'r'))
+    for i, r in enumerate(runs):
+        t = para_text(r).strip()
+        if not t:
+            continue
+        m = re.fullmatch(r'(\d+)\.', t)
+        # Word may keep the tab in the same run or split it into the next one
+        tab = r.find(W + 'tab') is not None or (i + 1 < len(runs) and runs[i + 1].find(W + 'tab') is not None)
+        if m and (rpr_val(r, 'color') or '').upper() == 'FF6600' and tab:
+            return int(m.group(1))
+        return None
+    return None
+
+
 # ---------------- whole document
 def import_doc(path):
     doc = docx.Document(path)
+    _ICON.clear()
     body = doc.element.body
     blocks = []
     text_buf = None
     facts = None
     title_done = False
+    built_cards = False
 
     def flush():
         nonlocal text_buf, facts
@@ -333,19 +436,33 @@ def import_doc(path):
             flush()
             txt = para_text(el)
             if 'Championship Position' in ''.join(para_text(tc) for tc in el.find(W + 'tr').findall(W + 'tc')) and len(el.findall(W + 'tr')) >= 6:
-                card = driver_card(el)
-                # the write-up paragraph that follows the card belongs to it
-                while i < len(kids) and ((kids[i].tag == W + 'p' and not para_text(kids[i]).strip() and not blips(kids[i]))
-                                         or kids[i].tag not in (W + 'p', W + 'tbl')):
-                    i += 1
-                if i < len(kids) and kids[i].tag == W + 'p' and len(para_text(kids[i])) > 60:
-                    card['text'] = '<div>%s</div>' % para_html(kids[i])
-                    i += 1
+                card = driver_card(el, doc)
+                if card.get('brand'):
+                    built_cards = True
+                # the write-up that follows the card belongs to it: the builder's own export indents it to the
+                # card's frame (any length, several paragraphs); older previews have one long paragraph
+                j = i
+                while j < len(kids) and kids[j].tag not in (W + 'p', W + 'tbl'):
+                    j += 1
+                if j < len(kids) and kids[j].tag == W + 'p' and indented(kids[j]) and para_text(kids[j]).strip():
+                    parts = []
+                    while j < len(kids) and kids[j].tag == W + 'p' and indented(kids[j]) and para_text(kids[j]).strip():
+                        parts.append('<div>%s</div>' % para_html(kids[j]))
+                        j += 1
+                    card['text'] = ''.join(parts)
+                    i = j
+                else:
+                    while i < len(kids) and ((kids[i].tag == W + 'p' and not para_text(kids[i]).strip() and not blips(kids[i]))
+                                             or kids[i].tag not in (W + 'p', W + 'tbl')):
+                        i += 1
+                    if i < len(kids) and kids[i].tag == W + 'p' and len(para_text(kids[i])) > 60:
+                        card['text'] = '<div>%s</div>' % para_html(kids[i])
+                        i += 1
                 blocks.append(card)
             elif re.match(r'\s*Round', txt) and len(el.find(W + 'tr').findall(W + 'tc')) == 2:
                 blocks.append(infobox(doc, el))
             else:
-                blocks.append(generic_table(el))
+                blocks.append(generic_table(el, doc))
             continue
         if el.tag != W + 'p':
             continue
@@ -367,8 +484,27 @@ def import_doc(path):
         t = para_text(el).strip()
         if t:
             is_list = ppr is not None and ppr.find(W + 'numPr') is not None
+            typed_no = typed_number(el)   # the builder writes fact numbers out ("12.<tab>") instead of a Word list
             size = first_size(el)
-            if is_list:
+            if typed_no is not None and facts is None:
+                text_buf = None
+                facts = {'type': 'facts', 'start': typed_no, 'size': size, 'items': []}
+                blocks.append(facts)
+            if typed_no is not None:
+                body_p = copy.deepcopy(el)
+                # drop the number and the tab after it (one run or two)
+                for r in list(body_p.iter(W + 'r')):
+                    has_tab = r.find(W + 'tab') is not None
+                    r.getparent().remove(r)
+                    if has_tab:
+                        break
+                rest = [r for r in body_p.iter(W + 'r') if para_text(r).strip()]
+                orange = bool(rest) and all((rpr_val(r, 'color') or '').upper() == 'FF6600' for r in rest)
+                h = para_html(body_p).strip()
+                if orange:
+                    h = re.sub(r'<span style="color:#FF6600">(.*?)</span>', r'\1', h, flags=re.I)
+                facts['items'].append({'html': h, 'orange': orange})
+            elif is_list:
                 text_buf = None
                 if facts is None:
                     facts = {'type': 'facts', 'start': 1, 'size': size, 'items': []}
@@ -382,6 +518,16 @@ def import_doc(path):
                 if orange:
                     h = re.sub(r'<span style="color:#FF6600">(.*?)</span>', r'\1', h, flags=re.I)
                 facts['items'].append({'html': h, 'orange': orange})
+            elif all_bold(el) and keep_next(el) and len(t) < 200:
+                # the builder's own titles and headings: bold, kept with what follows; size 18 = title
+                flush()
+                # a page title always starts a page; Word often gets there by itself (the page is full),
+                # leaving no break in the file, so put a real one in
+                if size >= 16 and any(b['type'] != 'pagebreak' for b in blocks):
+                    page_break()
+                title_done = True
+                blocks.append({'type': 'title' if size >= 16 else 'heading', 'html': para_html(el, skip_bold=True),
+                               'size': size, 'align': jc(el) if jc(el) != 'justify' else 'center'})
             elif all_bold(el) and len(t) < 70 and (size >= 12 or t.isupper()):
                 flush()
                 kind = 'title' if not title_done and not any(b['type'] in ('title', 'heading') for b in blocks) else 'heading'
@@ -423,7 +569,7 @@ def import_doc(path):
     if hl and not any(b['type'] == 'title' for b in blocks[:2]):
         blocks.insert(0, {'id': uid(), 'type': 'title', 'html': html.escape(re.sub(r'\s*20\d\d\s*$', '', hl)), 'size': 18, 'align': 'center'})
     return {'settings': {'headerLeft': hl, 'headerRight': hr, 'footer': footer or 'DIMITRIS THEODOROU', 'footerLogo': '',
-                         'flagStyle': 'tile', 'landscape': orient[0] if orient else False,
+                         'flagStyle': flag_style(), 'landscape': orient[0] if orient else False,
                          'coverHeader': not doc.sections[0].different_first_page_header_footer}, 'blocks': blocks}
 
 

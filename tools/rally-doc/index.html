@@ -404,7 +404,7 @@ function py(fn, ...args){
     await P.pyimport('micropip').install('python-docx');
     P.FS.mkdirTree('/rd/static');
     for(const f of ['export_docx.py', 'import_docx.py']) P.FS.writeFile('/rd/' + f, await (await fetch('py/' + f)).text());
-    for(const f of ['wrc-bold.ttf', 'wrc-roman.ttf']) P.FS.writeFile('/rd/static/' + f, new Uint8Array(await (await fetch('static/' + f)).arrayBuffer()));
+    for(const f of ['wrc-bold.ttf', 'wrc-roman.ttf', 'icon_prints.json']) P.FS.writeFile('/rd/static/' + f, new Uint8Array(await (await fetch('static/' + f)).arrayBuffer()));
     P.runPython("import sys, json\nsys.path.insert(0, '/rd')\nimport export_docx, import_docx");
     return P;
   })().catch(e => { PY = null; throw e; });

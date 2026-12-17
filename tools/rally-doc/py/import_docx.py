@@ -542,6 +542,31 @@ def import_doc(path):
                 text_buf['html'] += '<div>%s</div>' % para_html(el)
         if has_break:
             page_break(new_sec)
+    # driver cards: their own pages, two to a page, with real breaks (Word files push each pair to a new page
+    # with empty lines, which would only become guessed breaks the builder re-flows)
+    out, run = [], 0
+    for b in blocks:
+        if b['type'] == 'driver':
+            prev = next((x for x in reversed(out) if x['type'] != 'pagebreak'), None)
+            if prev is not None and (prev['type'] != 'driver' or run == 2):
+                if out[-1]['type'] == 'pagebreak':
+                    out[-1]['auto'] = False
+                else:
+                    out.append({'type': 'pagebreak', 'landscape': False, 'auto': False})
+                run = 0
+            elif out and out[-1]['type'] == 'pagebreak' and prev is not None and prev['type'] == 'driver':
+                # a break inside a pair: drop it so two cards share the page
+                out.pop()
+            run += 1
+        elif b['type'] != 'pagebreak':
+            if run and out and out[-1]['type'] == 'driver':
+                # what follows the last card starts a new page too
+                out.append({'type': 'pagebreak', 'landscape': False, 'auto': False})
+            elif run and out and out[-1]['type'] == 'pagebreak':
+                out[-1]['auto'] = False
+            run = 0
+        out.append(b)
+    blocks[:] = out
     while blocks and blocks[-1]['type'] == 'pagebreak':
         blocks.pop()
     while blocks and blocks[0]['type'] == 'pagebreak':

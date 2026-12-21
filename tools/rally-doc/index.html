@@ -1052,7 +1052,7 @@ function inspector(){
         `<div class="muted">Flags fill in by themselves from the names when the driver is known.</div>`) +
         sec('Car number', fld('Box colour', swatches(b.numFill, 'numFill', {list:['000000','FC4C01','C00000','1F4E79','7030A0','FFFFFF']})) +
           fld('Number colour', swatches(b.numColor, 'numColor', {list:['FFD400','FFFFFF','000000','FC4C01']}))) +
-        sec('Library', `<div class="row"><button class="sbtn" data-act="drvSave">Save to library</button><button class="sbtn" data-act="drvLoad">Fill from library…</button></div>`) +
+        sec('Library', `<div class="row"><button class="sbtn acc" data-act="drvSave">Save card to library</button><button class="sbtn" data-act="drvLoad">Fill from library…</button></div><div class="muted" style="margin-top:6px">Keeps the whole card — number, flags, logo, colours, info lines, results rows and write-up — under <b>Drivers</b> in the left panel. Saving the same driver again updates it.</div>`) +
         sec('Results headers', fld('Fill', swatches(b.headFill, 'headFill', {list:['FC4C02','F8CBAD','E7E6E6','D9E1F2','FFFFFF']})));
     }
     if(b.type === 'table') h += tableInspector(b);
@@ -3027,6 +3027,7 @@ let LIBDATA = {drivers:{}, rallies:{}};
 async function loadLib(){ try{ LIBDATA = await api('/api/library'); }catch(_){} renderLib(); }
 const plain = h => { const t = document.createElement('div'); t.innerHTML = h || ''; return t.textContent.trim(); };
 function driverToBlock(d){
+  if(d.card){ const c = clone(d.card); delete c.id; delete c.type; return {...c, drvFlagManual:true, coFlagManual:true}; }
   return {drv:d.name, drvFlag:d.flag||'', co:d.co||'', coFlag:d.coFlag||'', num:d.num||'', numFill:d.numFill||'000000', numColor:d.numColor||'FFD400',
     bio:d.bio||'', stats:d.stats||'', drvFlagManual:true, coFlagManual:true, brand:d.brand || guessBrand(d.bio)};
 }
@@ -3038,13 +3039,14 @@ function libraryDialog(kind){
   const sel = blk(S.sel);
   openModal(isD ? 'Driver library' : 'Rally library', `<input class="inp" id="lq" placeholder="Search…" autocomplete="off"><div id="llist" style="margin-top:12px"></div>
     <div class="muted" style="margin-top:8px">${isD ? 'Built from the driver cards in your WRC work folder (the latest edition wins). Save a card back from its panel on the right to keep it current.' : 'Built from the info boxes in your WRC work folder. Use sets the title, header, logo and info box rows for this document.'}</div>`,
+    (isD ? `<button class="btn acc" id="lNew" title="Add an empty driver card to the page to fill in and save">New driver card</button><button class="btn" id="lSaveAll" title="Save every driver card in this document to the library">Save all cards in this document</button>` : '') +
     `<button class="btn" id="lRebuild" title="Read the WRC work folder again">Re-scan WRC work folder</button>`);
   const draw = q => {
     q = fold(q);
     $('#llist').innerHTML = items.filter(it => !q || fold(isD ? it.name + ' ' + it.co + ' ' + it.num : it.k + ' ' + (it.rows||[]).join(' ')).includes(q)).map(it => isD ?
       `<div class="lrow"><span class="lnum" style="background:#${it.numFill||'000000'};color:#${it.numColor||'FFD400'}">${esc(it.num)}</span>${it.flag ? `<img class="lf" data-flagcode="${it.flag}" src="${flagSrc(it.flag)}">` : ''}
         <div class="lt"><b>${esc(it.name)}</b><small>${esc(it.co)} · ${esc(plain((it.bio||'').split('<br>').slice(-1)[0]))}</small></div>
-        <div class="acts">${sel && sel.type === 'driver' ? `<button class="sbtn" data-fill="${esc(it.k)}">Fill selected</button>` : ''}<button class="sbtn acc" data-ins="${esc(it.k)}">Insert card</button></div></div>` :
+        <div class="acts">${sel && sel.type === 'driver' ? `<button class="sbtn" data-fill="${esc(it.k)}">Fill selected</button>` : ''}<button class="sbtn acc" data-ins="${esc(it.k)}">Insert card</button><button class="sbtn dng" data-del="${esc(it.k)}" title="Remove from the library">✕</button></div></div>` :
       `<div class="lrow">${it.logo ? `<img class="ll" src="${it.logo}">` : ''}<div class="lt"><b>${esc(it.k)}</b><small>${esc((it.rows||[]).slice(0,2).join(' · '))}</small></div>
         <div class="acts">${(it.tables||[]).length ? `<button class="sbtn" data-tabs="${esc(it.k)}">History tables (${it.tables.length})</button>` : ''}<button class="sbtn acc" data-use="${esc(it.k)}">Use</button></div></div>
         <div class="ltabs" data-for="${esc(it.k)}" style="display:none;margin:-2px 0 10px 18px">${(it.tables||[]).map((t, ti) => `<div class="lrow" style="padding:6px 10px"><div class="lt"><b style="font-size:12.5px">${esc(t.label)}</b><small>${t.block.rows.length} rows · ${t.block.cols.length} columns</small></div><button class="sbtn acc" data-tab="${esc(it.k)}" data-ti="${ti}">Insert</button></div>`).join('')}</div>`).join('') || '<div class="muted">Nothing found.</div>';
@@ -3053,8 +3055,17 @@ function libraryDialog(kind){
   $('#lq').oninput = e => draw(e.target.value);
   setTimeout(() => $('#lq').focus(), 30);
   $('#lRebuild').onclick = async () => { $('#lRebuild').disabled = true; $('#lRebuild').textContent = 'Scanning…'; LIBDATA = await api('/api/library_rebuild', {}); renderLib(); libraryDialog(kind); toast('Library refreshed'); };
-  $('#llist').onclick = e => {
+  if(isD){
+    $('#lNew').onclick = () => { closeModal(); addBlock('driver'); toast('New card added — fill it in, then press Save card to library in the panel on the right'); };
+    $('#lSaveAll').onclick = async () => { const cs = D.blocks.filter(b => b.type === 'driver' && plain(b.drv) && plain(b.drv) !== 'Driver Name');
+      if(!cs.length) return toast('No filled-in driver cards in this document.', true);
+      for(const b of cs) LIBDATA = await api('/api/library', driverItem(b));
+      renderLib(); libraryDialog(kind); toast(cs.length + ' card' + (cs.length > 1 ? 's' : '') + ' saved to the library'); };
+  }
+  $('#llist').onclick = async e => {
     const t = e.target.closest('button'); if(!t) return;
+    if(t.dataset.del){ const k = t.dataset.del; if(!confirm(`Remove ${LIBDATA.drivers[k].name || k} from the driver library? Cards already in documents stay as they are.`)) return;
+      LIBDATA = await api('/api/library', {kind:'drivers', key:k, delete:true}); renderLib(); libraryDialog(kind); toast('Removed ' + k); return; }
     if(t.dataset.ins){ closeModal(); addBlock('driver', driverToBlock(LIBDATA.drivers[t.dataset.ins])); toast('Card added — fill in this rally\'s results rows'); }
     if(t.dataset.fill){ closeModal(); commit(() => Object.assign(sel, driverToBlock(LIBDATA.drivers[t.dataset.fill]))); }
     if(t.dataset.use){ closeModal(); applyRally(t.dataset.use); }
@@ -3068,10 +3079,15 @@ function applyRally(key){
   commit(() => rallyInto(D, {name:key, old:rallyOf(D), year:yr, rows:r.rows || [], logo:r.logo || undefined}));
   toast('Using ' + titleCase(key) + ' — update the info box values for this year');
 }
+function driverItem(b){
+  const name = plain(b.drv), card = clone(b); delete card.id;
+  return {kind:'drivers', key:name, item:{brand:b.brand||'', name, co:plain(b.co), num:plain(b.num), flag:b.drvFlag, coFlag:b.coFlag, numFill:b.numFill, numColor:b.numColor, bio:b.bio, stats:b.stats, card, source:NAME}};
+}
 async function saveDriverToLib(b){
-  const name = plain(b.drv); if(!name) return toast('The card needs a driver name.', true);
-  LIBDATA = await api('/api/library', {kind:'drivers', key:name, item:{brand:b.brand||'', name, co:plain(b.co), num:plain(b.num), flag:b.drvFlag, coFlag:b.coFlag, numFill:b.numFill, numColor:b.numColor, bio:b.bio, stats:b.stats, source:NAME}});
-  renderLib(); toast(name + ' saved to the library');
+  const name = plain(b.drv); if(!name || name === 'Driver Name') return toast('Type the driver\'s name on the card first.', true);
+  const had = !!(LIBDATA.drivers || {})[name];
+  LIBDATA = await api('/api/library', driverItem(b));
+  renderLib(); toast(name + (had ? ' updated in' : ' saved to') + ' the library');
 }
 async function saveRallyToLib(){
   const key = D.settings.headerLeft.replace(/\s*20\d\d\s*$/, '').trim().toUpperCase(); if(!key) return toast('Set the header text first.', true);

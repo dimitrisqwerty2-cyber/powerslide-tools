@@ -726,10 +726,10 @@ function lastsGrid(title, drivers, heads, rows){
       C('', {flag, bd:bdL}), C('', {badge, bd:bdM}), C(name, {align:'left', bd:bdR}), ...v.map(x => C(x, {fill:x ? '' : 'CCFFCC'}))])]};
 }
 /* team history (Monte-Carlo 2026 document): one row per driver, one cell per spell with a team. Laid out like the results
-   table: number, flag, logo, name, then the years; a run of empty years is one pale blue cell.
+   table: number, flag, logo, name, then the years; a run of empty years is one soft green cell without lines.
    TEAM_COL: team -> [fill, text colour, logo, 1 = not bold]; logos are for the top class only (none on WRC2, SWRC, ERC).
    A spell is [first year, last year, team, footnote number]. */
-const TEAM_COL = {'Toyota':['', 'FF0000', 'toyota'], 'Hyundai':['', '305496', 'hyundai'], 'M-Sport':['305496', 'FFFFFF', 'ford'], 'Citroën':['DE0000', 'FFFFFF', 'citroen'],
+const TEAM_COL = {'Toyota':['', 'FF0000', 'toyota'], 'Hyundai':['D9E1F2', '305496', 'hyundai'], 'M-Sport':['305496', 'FFFFFF', 'ford'], 'Citroën':['DE0000', 'FFFFFF', 'citroen'],
   'Citroën Jr':['203764', 'FF0000', 'citroen'], 'Volkswagen Motorsport':['002060', 'FFFFFF', 'volkswagen'], 'Kronos':['002060', 'FFFFFF', 'citroen'], 'Mini':['FF0000', '000000', 'mini'],
   'Qatar':['833C0C', 'FFFFFF', 'ford'], '2C':['002060', '92D050', 'hyundai'], 'Gazoo Racing':['', 'FF0000', 'gr'], 'TMR':['', 'FF0000', 'toyota'], 'DMACK':['000000', 'FFFFFF', 'ford'],
   'Lancia':['1F3864', 'FFFFFF', 'lancia'], 'Project Rally One':['7F7F7F', 'FFFFFF', 'rallyone'], 'ERC':['00B0F0', 'FFFFFF', ''], 'SWRC':['FDE9D9', '000000', '', 1], 'WRC2':['FDE9D9', '000000', '', 1]};
@@ -756,16 +756,16 @@ const TEAM_HIST_27 = {season:2027, from:2011, cls:'WRC1', rows:[
   ['7','EE','ford','Robert Virves',[[2027,2027,'M-Sport']]],
   ['8','EE','gr','Ott Tänak',[[2011,2012,'M-Sport'],[2014,2017,'M-Sport',1],[2018,2019,'Toyota'],[2020,2022,'Hyundai'],[2023,2023,'M-Sport'],[2024,2025,'Hyundai'],[2027,2027,'Gazoo Racing']]],
   ['18','JP','gr','Takamoto Katsuta',[[2019,2026,'Toyota',2],[2027,2027,'Gazoo Racing']]],
+  ['21','FR','lancia','Yohan Rossel',[[2027,2027,'Lancia']]],
   ['25','EE','ford','Romet Jürgenson',[[2027,2027,'M-Sport']]],
   ['27','FR','rallyone','Léo Rossel',[[2027,2027,'Project Rally One']]],
   ['29','FR','rallyone','Stéphane Lefebvre',[[2015,2017,'Citroën'],[2018,2024,'WRC2'],[2027,2027,'Project Rally One']]],
   ['33','GB-WLS','toyota','Elfyn Evans',[[2013,2013,'Qatar',3],[2014,2015,'M-Sport'],[2016,2016,'WRC2'],[2017,2019,'M-Sport'],[2020,2027,'Toyota']]],
   ['55','GB-NIR','ford','Josh McErlean',[[2025,2027,'M-Sport']]],
   ['69','FI','gr','Kalle Rovanperä',[[2020,2025,'Toyota'],[2027,2027,'Gazoo Racing']]],
+  ['77','BG','lancia','Nikolay Gryazin',[[2027,2027,'Lancia']]],
   ['95','GB-NIR','ford','Jon Armstrong',[[2026,2027,'M-Sport']]],
-  ['99','SE','toyota','Oliver Solberg',[[2021,2021,'2C'],[2022,2022,'Hyundai'],[2023,2024,'WRC2'],[2025,2027,'Toyota',4]]],
-  ['?','FR','lancia','Yohan Rossel',[[2027,2027,'Lancia']]],
-  ['?','BG','lancia','Nikolay Gryazin',[[2027,2027,'Lancia']]]],
+  ['99','SE','toyota','Oliver Solberg',[[2021,2021,'2C'],[2022,2022,'Hyundai'],[2023,2024,'WRC2'],[2025,2027,'Toyota',4]]]],
   notes:['Ott Tänak competed for both M-Sport Ford and DMACK in the 2014 season, and for DMACK in the 2016 season.', 'Takamoto Katsuta competed in two rounds of the 2019 season with Tommi Mäkinen Racing.',
     'Elfyn Evans competed in just one event for Qatar WRT in the 2013 season.', 'Oliver Solberg competed in just one event for Toyota in the 2025 season.']};
 function teamHistGrid(T){
@@ -791,15 +791,30 @@ function teamHistGrid(T){
       const s = spells.find(x => x[0] === y);
       if(!s){ // the whole gap up to the next spell is one cell
         const to = Math.min(T.season + 1, ...spells.filter(x => x[0] > y).map(x => x[0]));
-        row.push(C('', {span:to - y, fill:'D9E1F2'})); y = to; continue;
+        row.push(C('', {span:to - y, fill:HIST_GAP})); y = to; continue;
       }
       const [fill, color, logo, light] = TEAM_COL[s[2]] || ['', '', ''], [label, withLogo, own] = look(s, size) || [s[2], false];
       row.push(C(esc(label) + (s[3] ? `<sup>[${s[3]}]</sup>` : ''), {span:s[1] - y + 1, fill, color, bold:!light, badge:withLogo ? logo : '', ...(own ? {size:own} : {})})); y = s[1] + 1;
     }
     return row;
   });
-  return {type:'table', width:100, size, nowrap:true, fit:true, cols:[...lead, ...years.map(() => yearW(size))],
+  const t = {type:'table', width:100, size, nowrap:true, fit:true, cols:[...lead, ...years.map(() => yearW(size))],
     rows:[[C('#', {fill:G, bold:true}), C('Driver', {span:3, fill:G, bold:true}), ...years.map(y => C(String(y), {fill:G, bold:true}))], ...rows]};
+  tidyHist(t); return t;
+}
+/* the rows of a team history table in order of car number (no number: last), and no lines on its empty years apart from the
+   table's own bottom edge. Also run when you leave a text after editing. Returns true when something changed. */
+const HIST_GAP = 'C6E0B4';
+const GAP_FILLS = ['F8CBAD', 'D9E1F2'], isGap = c => (c.fill === HIST_GAP || GAP_FILLS.includes(c.fill)) && !c.html && !c.badge && !c.flag;   // also the earlier colours
+function tidyHist(b){
+  if(b.type !== 'table' || !b.fit || b.rows.length < 3 || b.rows[0][0].html !== '#' || b.rows.some(r => r.some(c => c.rowspan > 1))) return false;
+  const was = JSON.stringify(b.rows), num = r => { const n = parseInt((r[0].html || '').replace(/<[^>]*>|&nbsp;/g, '').trim(), 10); return isNaN(n) ? 1e9 : n; };
+  const hs = Array.isArray(b.heights) ? b.heights : null, body = b.rows.slice(1).map((r, i) => ({r, h:hs && hs[i + 1], i})).sort((x, y) => num(x.r) - num(y.r) || x.i - y.i);
+  b.rows = [b.rows[0], ...body.map(x => x.r)]; if(hs) b.heights = [hs[0], ...body.map(x => x.h ?? null)];
+  b.rows.forEach((r, ri) => r.forEach((c, ci) => {
+    if(ri && ci > 3 && isGap(c) && (!c.bd || !(c.bd.t || c.bd.l || c.bd.r))) c.bd = {t:null, b:ri === b.rows.length - 1 ? [...BL] : null, l:null, r:null};
+  }));
+  return JSON.stringify(b.rows) !== was;
 }
 /* the heading, table and footnotes together, on a landscape page (the table is too wide for a portrait one) */
 function addTeamHistory(at, T = TEAM_HIST){
@@ -944,9 +959,10 @@ document.addEventListener('focusout', e => {
   setTimeout(() => {
     if(document.activeElement && document.activeElement.closest && document.activeElement.closest('#pages .ed')) return;
     const before = JSON.stringify(D.blocks.map(b => [b.id, b.type, b.items && b.items.length]));
-    const synced = syncCardTables(D);
+    const synced = syncCardTables(D), tidied = D.blocks.filter(tidyHist).length;
+    if(tidied) S.cell = null;
     paginate();
-    if(synced || JSON.stringify(D.blocks.map(b => [b.id, b.type, b.items && b.items.length])) !== before){ render(); dirty(); }
+    if(synced || tidied || JSON.stringify(D.blocks.map(b => [b.id, b.type, b.items && b.items.length])) !== before){ render(); dirty(); }
   }, 150);
 });
 function undo(){ if(!S.hist.length) return; S.fut.push(JSON.stringify(D)); D = JSON.parse(S.hist.pop()); render(); inspector(); dirty(); }
@@ -1002,7 +1018,8 @@ function blockHTML(b, factNo){
 }
 function tableHTML(b){
   const tot = b.cols.reduce((a,c) => a + c, 0);
-  let h = `<table class="dt${b.fit || b.cols.length > 22 ? ' dense' : ''}" style="width:${b.width}%;font-size:${b.size}pt"><colgroup>${b.cols.map(c => `<col style="width:${c/tot*100}%">`).join('')}</colgroup>`;
+  const gapFill = b.fit && (b.rows.flat().find(isGap) || {}).fill;   // behind the cells, so that no light seams show between rows of empty years
+  let h = `<table class="dt${b.fit || b.cols.length > 22 ? ' dense' : ''}" style="width:${b.width}%;font-size:${b.size}pt${gapFill ? `;background:#${gapFill}` : ''}"><colgroup>${b.cols.map(c => `<col style="width:${c/tot*100}%">`).join('')}</colgroup>`;
   const bdef = b.borders || 'grid', bcol = b.border || '000000', nr = b.rows.length, nc = b.cols.length;
   b.rows.forEach((row, r) => {
     const rh = (b.heights || [])[r];
@@ -1013,7 +1030,7 @@ function tableHTML(b){
       if(c.hidden) return;
       const bd = c.bd || defaultBd(bdef, bcol, r === 0, r + (c.rowspan||1) - 1 === nr - 1, g0 === 0, g0 + (c.span||1) === nc);
       const bcss = ['t','r','b','l'].map((k, i) => `border-${['top','right','bottom','left'][i]}:${bd[k] ? `${Math.max(.5, bd[k][0]/8)}pt ${/dot/i.test(bd[k][2]||'') ? 'dotted' : /dash/i.test(bd[k][2]||'') ? 'dashed' : 'solid'} #${bd[k][1]}` : '0'}`).join(';');
-      const st = bcss + ';' + (c.size ? `font-size:${c.size}pt;` : '') +  [c.fill ? `background:#${c.fill}` : '', c.color ? `color:#${c.color}` : '', c.bold ? 'font-family:\'WRC Bold Web\',sans-serif' : '', `text-align:${c.align||'center'}`, b.border ? `border-color:#${b.border}` : ''].join(';');
+      const st = bcss + ';' + (c.size ? `font-size:${c.size}pt;` : '') +  [c.fill ? `background:#${c.fill}` : gapFill ? 'background:#fff' : '', c.color ? `color:#${c.color}` : '', c.bold ? 'font-family:\'WRC Bold Web\',sans-serif' : '', `text-align:${c.align||'center'}`, b.border ? `border-color:#${b.border}` : ''].join(';');
       h += `<td ${!c.html && (c.flag || c.badge) ? 'class="icon"' : ''} colspan="${c.span||1}" ${c.rowspan > 1 ? `rowspan="${c.rowspan}"` : ''} style="${st}" data-r="${r}" data-c="${ci}">${c.badge ? `<img class="cbadge${c.html || c.flag ? '' : ' solo'}" data-badge="${c.badge}" data-badgecell="1" src="${badgeSrc(c.badge)}" alt="${esc((BADGES[c.badge]||{}).name||'')}">` : ''}${c.flag ? flagImg(c.flag, `data-flagcell="1"${c.html ? '' : c.badge ? ' style="margin-right:0"' : ' style="display:block;margin:0 auto"'}`) : ''}${ed(b, `rows.${r}.${ci}.html`, c.html, '', '', 'display:inline')}</td>`;
     });
     h += '</tr>';

@@ -576,7 +576,7 @@ class Builder:
                 c = c.merge(t.cell(last_r, last_c))
                 for extra in c.paragraphs[1:]:
                     extra._element.getparent().remove(extra._element)
-            self.fill_cell(c, cell, size, sum(widths[ci:last_c + 1]) - 0.08)
+            self.fill_cell(c, cell, (cell.get('size') if b.get('fit') else None) or size, sum(widths[ci:last_c + 1]) - 0.08)
             bd = cell.get('bd') or default_bd(style, bcol, ri == 0, last_r == nrow - 1, ci == 0, last_c == ncol - 1)
             cell_borders(c, bd)
             if b.get('nowrap', True) or cell.get('nw'):

@@ -116,7 +116,7 @@ figcaption{font-size:8pt;color:#595959;margin-top:2pt}
 .dropzone:hover{border-color:var(--accent);color:var(--accent)}
 table.dt{border-collapse:collapse;table-layout:fixed;margin:0 auto 8pt}
 table.dt td{border:0;padding:0 3.8pt;vertical-align:middle;overflow:hidden;line-height:1.15;white-space:nowrap}
-table.dt td .ed{white-space:nowrap}
+table.dt td .ed{white-space:nowrap} table.dt.dense td{padding:0 1.5pt} table.dt.dense .cbadge{height:1.25em;margin-right:.25em} table.dt.dense .cbadge.solo{height:1.5em;margin:0 auto}
 table.dt td.icon{padding:0 1pt}
 table.dt td.csel, table.dt td.cin{position:relative}
 table.dt td.cin::after, table.dt td.csel::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:2;box-shadow:var(--selbs, none)}
@@ -693,6 +693,8 @@ const PRESETS = {
       ['2',null,'KR','hyundai','Hyundai Shell Mobis WRT',['3','4','1','3','4','1','4','2','3','4','2','3',''],'410'],
       ['3',null,'JP','toyota','Toyota Gazoo Racing WRT2',['RET','3','2','2','3','5','3','4','1','1','1','4',''],'227'],
       ['4',null,'GB','ford','M-Sport Ford WRT',['RET','6','6','4','6','6','6','5','6','6','6','6',''],'152']]),
+  teamHistory: () => teamHistGrid(TEAM_HIST),
+  teamHistory27: () => teamHistGrid(TEAM_HIST_27),
   spacer: () => ({type:'spacer', h:18}),
   pagebreak: () => ({type:'pagebreak'}),
 };
@@ -723,11 +725,107 @@ function lastsGrid(title, drivers, heads, rows){
     ...rows.map(([num, flag, badge, name, v]) => [...(drivers ? [C(num, {fill:'404040', color:'FFD400', bold:true})] : []),
       C('', {flag, bd:bdL}), C('', {badge, bd:bdM}), C(name, {align:'left', bd:bdR}), ...v.map(x => C(x, {fill:x ? '' : 'CCFFCC'}))])]};
 }
+/* team history (Monte-Carlo 2026 document): one row per driver, one cell per spell with a team. Laid out like the results
+   table: number, flag, logo, name, then the years; a run of empty years is one pale blue cell.
+   TEAM_COL: team -> [fill, text colour, logo, 1 = not bold]; logos are for the top class only (none on WRC2, SWRC, ERC).
+   A spell is [first year, last year, team, footnote number]. */
+const TEAM_COL = {'Toyota':['', 'FF0000', 'toyota'], 'Hyundai':['', '305496', 'hyundai'], 'M-Sport':['305496', 'FFFFFF', 'ford'], 'Citroën':['DE0000', 'FFFFFF', 'citroen'],
+  'Citroën Jr':['203764', 'FF0000', 'citroen'], 'Volkswagen Motorsport':['002060', 'FFFFFF', 'volkswagen'], 'Kronos':['002060', 'FFFFFF', 'citroen'], 'Mini':['FF0000', '000000', 'mini'],
+  'Qatar':['833C0C', 'FFFFFF', 'ford'], '2C':['002060', '92D050', 'hyundai'], 'Gazoo Racing':['', 'FF0000', 'gr'], 'TMR':['', 'FF0000', 'toyota'], 'DMACK':['000000', 'FFFFFF', 'ford'],
+  'Lancia':['1F3864', 'FFFFFF', 'lancia'], 'Project Rally One':['7F7F7F', 'FFFFFF', 'rallyone'], 'ERC':['00B0F0', 'FFFFFF', ''], 'SWRC':['FDE9D9', '000000', '', 1], 'WRC2':['FDE9D9', '000000', '', 1]};
+const TEAM_HIST = {season:2026, from:2006, rows:[
+  ['1','FR','toyota','Sébastien Ogier',[[2009,2010,'Citroën Jr',1],[2011,2011,'Citroën'],[2012,2012,'SWRC'],[2013,2016,'Volkswagen Motorsport'],[2017,2018,'M-Sport'],[2019,2019,'Citroën'],[2020,2026,'Toyota']]],
+  ['4','FI','hyundai','Esapekka Lappi',[[2017,2018,'Toyota'],[2019,2019,'Citroën'],[2020,2020,'M-Sport'],[2021,2021,'WRC2',5],[2022,2022,'Toyota'],[2023,2024,'Hyundai'],[2026,2026,'Hyundai']]],
+  ['5','FI','toyota','Sami Pajari',[[2024,2026,'Toyota']]],
+  ['6','ES','hyundai','Dani Sordo',[[2006,2006,'Kronos'],[2007,2010,'Citroën'],[2011,2012,'Mini',6],[2013,2013,'Citroën'],[2014,2024,'Hyundai'],[2026,2026,'Hyundai']]],
+  ['11','BE','hyundai','Thierry Neuville',[[2012,2012,'Citroën Jr'],[2013,2013,'Qatar'],[2014,2026,'Hyundai']]],
+  ['13','LU','ford','Grégoire Munster',[[2023,2026,'M-Sport']]],
+  ['16','FR','hyundai','Adrien Fourmaux',[[2021,2024,'M-Sport',3],[2025,2026,'Hyundai']]],
+  ['18','JP','toyota','Takamoto Katsuta',[[2019,2026,'Toyota']]],
+  ['20','NZ','hyundai','Hayden Paddon',[[2013,2013,'Qatar',2],[2014,2018,'Hyundai'],[2019,2019,'WRC2'],[2022,2022,'WRC2'],[2023,2024,'ERC'],[2026,2026,'Hyundai']]],
+  ['33','GB-WLS','toyota','Elfyn Evans',[[2013,2013,'Qatar',2],[2014,2015,'M-Sport'],[2016,2016,'WRC2'],[2017,2019,'M-Sport'],[2020,2026,'Toyota']]],
+  ['55','GB-NIR','ford','Josh McErlean',[[2025,2026,'M-Sport']]],
+  ['95','GB-NIR','ford','Jon Armstrong',[[2026,2026,'M-Sport']]],
+  ['99','SE','toyota','Oliver Solberg',[[2021,2021,'2C'],[2022,2022,'Hyundai'],[2023,2024,'WRC2'],[2025,2026,'Toyota',4]]]],
+  notes:['Sébastien Ogier and Dani Sordo competed for both Citroën and Citroën Junior in the 2010 season.', 'Hayden Paddon and Elfyn Evans competed in just one event each for Qatar WRT in the 2013 season.',
+    'Adrien Fourmaux competed in just one event for M-Sport Ford in the 2023 season.', 'Oliver Solberg competed in just one event for Toyota in the 2025 season.',
+    'Esapekka Lappi also competed in Rally Finland in a privately entered Toyota Yaris WRC.', 'Dani Sordo also replaced the injured Jari-Matti Latvala in Rally Argentina 2012, for Ford.']};
+/* the 14 entries of Rallye Monte-Carlo 2027, from that document's driver cards and results / starting-position tables */
+const TEAM_HIST_27 = {season:2027, from:2011, cls:'WRC1', rows:[
+  ['5','FI','toyota','Sami Pajari',[[2024,2027,'Toyota']]],
+  ['7','EE','ford','Robert Virves',[[2023,2023,'M-Sport'],[2025,2026,'WRC2'],[2027,2027,'M-Sport']]],
+  ['8','EE','gr','Ott Tänak',[[2011,2012,'M-Sport'],[2014,2015,'M-Sport',1],[2016,2016,'DMACK'],[2017,2017,'M-Sport'],[2018,2019,'Toyota'],[2020,2022,'Hyundai'],[2023,2023,'M-Sport'],[2024,2025,'Hyundai'],[2027,2027,'Gazoo Racing']]],
+  ['18','JP','gr','Takamoto Katsuta',[[2019,2019,'TMR',2],[2020,2026,'Toyota'],[2027,2027,'Gazoo Racing']]],
+  ['25','EE','ford','Romet Jürgenson',[[2025,2026,'WRC2'],[2027,2027,'M-Sport']]],
+  ['27','FR','rallyone','Léo Rossel',[[2025,2026,'WRC2'],[2027,2027,'Project Rally One']]],
+  ['29','FR','rallyone','Stéphane Lefebvre',[[2015,2017,'Citroën'],[2022,2024,'WRC2'],[2027,2027,'Project Rally One']]],
+  ['33','GB-WLS','toyota','Elfyn Evans',[[2013,2013,'Qatar',3],[2014,2015,'M-Sport'],[2016,2016,'WRC2'],[2017,2019,'M-Sport'],[2020,2027,'Toyota']]],
+  ['55','GB-NIR','ford','Josh McErlean',[[2025,2027,'M-Sport']]],
+  ['69','FI','gr','Kalle Rovanperä',[[2018,2019,'WRC2'],[2020,2025,'Toyota'],[2027,2027,'Gazoo Racing']]],
+  ['95','GB-NIR','ford','Jon Armstrong',[[2026,2027,'M-Sport']]],
+  ['99','SE','toyota','Oliver Solberg',[[2021,2021,'2C'],[2022,2022,'Hyundai'],[2023,2024,'WRC2'],[2025,2027,'Toyota',4]]],
+  ['?','FR','lancia','Yohan Rossel',[[2020,2026,'WRC2'],[2027,2027,'Lancia']]],
+  ['?','BG','lancia','Nikolay Gryazin',[[2020,2026,'WRC2'],[2027,2027,'Lancia']]]],
+  notes:['Ott Tänak competed for both M-Sport Ford and DMACK in the 2014 season.', 'Takamoto Katsuta competed for Tommi Mäkinen Racing in the 2019 season.',
+    'Elfyn Evans competed in just one event for Qatar WRT in the 2013 season.', 'Oliver Solberg competed in just one event for Toyota in the 2025 season.']};
+function teamHistGrid(T){
+  const G = 'E7E6E6', years = Array.from({length:T.season - T.from + 1}, (_, i) => T.from + i);
+  // widths in em. Every year column is the same. A block shows logo and name side by side where both fit; a shorter one shows
+  // the logo alone, or the name alone for a team that runs under another make's logo (OWN) or has a footnote.
+  // The text is as big as the page allows (a landscape page is 770 pt wide), up to the 8 pt of the other tables
+  const textW = {'Citroën':3.4, 'Citroën Jr':4.65, 'M-Sport':4, 'Hyundai':3.8, 'Kronos':3.31, 'Toyota':3.04, 'Qatar':2.6, 'WRC2':2.65, 'SWRC':2.6, 'Gazoo Racing':6.6, 'Project Rally One':8.6, 'DMACK':3.45, 'TMR':2.1};
+  const OWN = ['Kronos', 'Qatar', 'DMACK', 'TMR', '2C'], short = {'Citroën Jr':'Jr'};
+  const lead = [2.2, 2.4, 2.75, 9], yearW = z => (770 / z - lead.reduce((a, w) => a + w, 0)) / years.length;
+  const text = (t, s) => (textW[t] || t.length * .55) + (s[3] ? 1.1 : 0);
+  const look = (s, z) => {   // [name, logo?] for a block, or null when the text is too big
+    const w = (s[1] - s[0] + 1) * yearW(z), logo = (TEAM_COL[s[2]] || [])[2];
+    if(logo) for(const t of [s[2], short[s[2]]]) if(t && 2.76 + text(t, s) <= w) return [t, true];
+    if(logo && !s[3] && !OWN.includes(s[2])) return ['', true];
+    return .65 + text(s[2], s) <= w ? [s[2], false] : null;
+  };
+  let size = 8; while(size > 6 && !T.rows.every(r => r[4].every(s => look(s, size)))) size -= .5;
+  const rows = T.rows.map(([num, flag, badge, name, spells]) => {
+    const row = [C(num, {fill:'404040', color:'FFD400', bold:true}), C('', {flag:histPerson(name).flag || flag, bd:bdL}), C('', {badge, bd:bdM}), C(esc(name), {align:'left', bd:bdR})];
+    for(let y = T.from; y <= T.season;){
+      const s = spells.find(x => x[0] === y);
+      if(!s){ // the whole gap up to the next spell is one cell
+        const to = Math.min(T.season + 1, ...spells.filter(x => x[0] > y).map(x => x[0]));
+        row.push(C('', {span:to - y, fill:'D9E1F2'})); y = to; continue;
+      }
+      const [fill, color, logo, light] = TEAM_COL[s[2]] || ['', '', ''], [label, withLogo] = look(s, size) || [s[2], false];
+      row.push(C(esc(label) + (s[3] ? `<sup>[${s[3]}]</sup>` : ''), {span:s[1] - y + 1, fill, color, bold:!light, badge:withLogo ? logo : ''})); y = s[1] + 1;
+    }
+    return row;
+  });
+  return {type:'table', width:100, size, nowrap:true, fit:true, cols:[...lead, ...years.map(() => yearW(size))],
+    rows:[[C('#', {fill:G, bold:true}), C('Driver', {span:3, fill:G, bold:true}), ...years.map(y => C(String(y), {fill:G, bold:true}))], ...rows]};
+}
+/* the heading, table and footnotes together, on a landscape page (the table is too wide for a portrait one) */
+function addTeamHistory(at, T = TEAM_HIST){
+  commit(() => {
+    const i = at !== undefined ? at : S.sel ? bidx(S.sel) + 1 : D.blocks.length;
+    let land = !!D.settings.landscape;
+    D.blocks.slice(0, i).forEach(b => { if(b.type === 'pagebreak' && b.landscape !== undefined) land = !!b.landscape; });
+    const table = teamHistGrid(T), brk = l => ({id:uid(), type:'pagebreak', landscape:l}), next = D.blocks[i];
+    table.id = uid();
+    const add = [{id:uid(), type:'heading', html:`TEAM HISTORY FOR ${T.cls || 'RALLY1'} DRIVERS FOR THE ${T.season} SEASON`, size:16, align:'center'}, table,
+      {id:uid(), type:'text', html:'<div><br></div>' + T.notes.map((n, k) => `<div>[${k + 1}] ${esc(n)}</div>`).join(''), size:8, align:'left'}];
+    if(!land){
+      add.unshift(brk(true));
+      if(next && next.type === 'pagebreak' && !next.auto){ if(next.landscape === undefined) next.landscape = false; }
+      else if(next) add.push(brk(false));
+    }
+    D.blocks.splice(i, 0, ...add);
+    S.sel = table.id; S.cell = null;
+  });
+  requestAnimationFrame(() => $(`.blk[data-id="${S.sel}"]`)?.scrollIntoView({block:'nearest', behavior:'smooth'}));
+  toast('Team history added: heading, table and footnotes');
+}
 const LIB = [
   ['Headings', [['title','Page title','M3 4h10M8 4v9'], ['heading','Section heading','M3 5h10M3 9h6']]],
   ['Content', [['text','Text','M3 4h10M3 7h10M3 10h7'], ['facts','Facts list','M3 4h1M6 4h7M3 8h1M6 8h7M3 12h1M6 12h5'], ['image','Picture','M3 3h10v10H3zM3 11l3-3 3 3 2-2 2 2'], ['infobox','Info box','M2 4h12v8H2zM7 4v8M7 7h7M7 10h7']]],
   ['Tables', [['table','Blank table','M2 3h12v10H2zM2 6h12M2 9.5h12M6 3v10M10 3v10'], ['result','Rally result','M2 3h12v3H2zM2 6h12v7H2zM5 6v7'], ['winners','Winners list','M2 3h12v10H2zM2 6h12M5 6v7M9 6v7'], ['route','Route comparative','M2 3h12v10H2zM2 5.5h12M2 11h12M8 5.5v5.5'], ['standings','Standings','M2 3h12v10H2zM2 5.5h12M4.5 5.5v7.5'], ['winnersLogo','Winners with logos','M2 3h12v10H2zM2 6h12M4.5 6v7M8 6v7M10 6v7'], ['lastsDrivers','Driver lasts','M2 3h12v10H2zM2 6h12M5 3v10M9 6v7M12 6v7'], ['lastsTeams','Constructor lasts','M2 4h12v7H2zM2 6.5h12M5 4v7M9 6.5v4.5M12 6.5v4.5'], ['champDrivers','Drivers\' championship','M1 3h14v10H1zM1 5.5h14M6 3v10M8 3v10M10 3v10M12 3v10'], ['champTeams','Manufacturers\' championship','M1 4h14v7H1zM1 6.5h14M4 4v7M8 4v7M11 4v7']]],
-  ['Drivers', [['driver','Driver card','M2 3h12v10H2zM2 7h12M5 3v4M9 7v6']]],
+  ['Drivers', [['driver','Driver card','M2 3h12v10H2zM2 7h12M5 3v4M9 7v6'], ['teamHistory27','Team history 2027','M1 3h14v10H1zM1 5.5h14M5 3v10M5 8h4v2.5h6M9 5.5v2.5'], ['teamHistory','Team history 2026','M1 3h14v10H1zM1 5.5h14M5 3v10M5 8h4v2.5h6M9 5.5v2.5']]],
   ['Layout', [['spacer','Spacer','M3 6h10M3 10h10'], ['pagebreak','Page break','M2 8h3M7 8h2M11 8h3']]],
 ];
 function starter(){
@@ -903,7 +1001,7 @@ function blockHTML(b, factNo){
 }
 function tableHTML(b){
   const tot = b.cols.reduce((a,c) => a + c, 0);
-  let h = `<table class="dt" style="width:${b.width}%;font-size:${b.size}pt"><colgroup>${b.cols.map(c => `<col style="width:${c/tot*100}%">`).join('')}</colgroup>`;
+  let h = `<table class="dt${b.fit || b.cols.length > 22 ? ' dense' : ''}" style="width:${b.width}%;font-size:${b.size}pt"><colgroup>${b.cols.map(c => `<col style="width:${c/tot*100}%">`).join('')}</colgroup>`;
   const bdef = b.borders || 'grid', bcol = b.border || '000000', nr = b.rows.length, nc = b.cols.length;
   b.rows.forEach((row, r) => {
     const rh = (b.heights || [])[r];
@@ -2035,6 +2133,8 @@ document.addEventListener('keydown', e => {
   if(e.key === 'Escape'){ closeModal(); }
 });
 function addBlock(type, extra={}, at){
+  if(type === 'teamHistory') return addTeamHistory(at);
+  if(type === 'teamHistory27') return addTeamHistory(at, TEAM_HIST_27);
   const n = {id:uid(), ...PRESETS[type](), ...extra};
   commit(() => {
     let i = at !== undefined ? at : (S.sel ? bidx(S.sel) + 1 : D.blocks.length);

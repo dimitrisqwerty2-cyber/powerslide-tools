@@ -533,14 +533,18 @@ class Builder:
             if ncol >= 12 or (s_port < b.get('size', 8) - 1.0 and s_land > s_port + 0.5):
                 self.go_landscape(True)
         width = self.cw * b.get('width', 100) / 100
-        widths, base_size = autofit(b, width, b.get('size', 8), self.cw)
+        if b.get('fit'):   # laid out to the page by the builder already (team history): same widths and text size here
+            tot = sum(b['cols'])
+            widths, base_size = [width * c / tot for c in b['cols']], b.get('size', 8)
+        else:
+            widths, base_size = autofit(b, width, b.get('size', 8), self.cw)
         b = dict(b, size=base_size)
         t = self.d.add_table(rows=len(rows), cols=ncol)
         t.alignment = WD_TABLE_ALIGNMENT.CENTER
         bcol = (b.get('border') or '000000').lstrip('#')
         style = b.get('borders', 'grid')
         table_borders(t, None)
-        cell_margins(t, 57, 0)
+        cell_margins(t, 25 if b.get('fit') else 57, 0)
         fixed_layout(t, widths)
         size = b.get('size', 8)
         merges = []
@@ -590,10 +594,17 @@ class Builder:
         icons = []
         if cell.get('badge') and self.badges.get(cell['badge']):
             r = p.add_run()
-            r.add_picture(data_bytes(self.badges[cell['badge']]), height=Pt(size * 1.35))
+            r.add_picture(data_bytes(self.badges[cell['badge']]), height=Pt(size * (1.25 if has_text else 1.35)))
             icons.append(r)
+            if has_text:
+                # a logo next to text: lowered so its middle is level with the letters
+                pos = OxmlElement('w:position')
+                pos.set(qn('w:val'), str(-int(round(size * 0.27 * 2))))
+                r._r.get_or_add_rPr().append(pos)
             if cell.get('flag') or has_text:
                 icons.append(p.add_run(' '))
+                if has_text:
+                    icons[-1].font.size = Pt(size)
         if cell.get('flag') and self.flags.get(cell['flag']):
             r = p.add_run()
             r.add_picture(data_bytes(self.flags[cell['flag']]), height=Pt(size * 1.15))

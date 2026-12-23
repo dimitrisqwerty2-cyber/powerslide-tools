@@ -701,9 +701,30 @@
     </div>
     <div id="collageUI" hidden>
       <h2 id="colHead">Slides</h2>
+      <div id="lineupBox" hidden>
+        <div class="grid2">
+          <div><label>Team</label><input data-lk="team"></div><div><label>Under it</label><input data-lk="head"></div>
+          <div><label>Main picture</label><label class="primary" style="display:inline-flex;align-items:center;padding:4px 10px;cursor:pointer;border:1px solid var(--line2)">Photo&hellip;<input type="file" data-lpic="0" accept="image/*" hidden></label></div>
+          <div><label>Drivers</label><select id="luN"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
+        </div>
+        <div id="luRows"></div>
+        <div class="note">Scroll on a photo to zoom it, Shift+drag to move it in its frame. Changing the number of drivers puts the driver blocks back in their places; photos and names are kept. The colours are Background and Accent colour below.</div>
+      </div>
+      <div id="pairsBox" hidden>
+        <div class="grid2">
+          <div style="grid-column:1/-1"><label>Title</label><input data-pk="title"></div>
+          <div><label>Top label</label><input data-pk="l1"></div><div><label>Top text</label><input data-pk="v1"></div>
+          <div><label>Bottom label</label><input data-pk="l2"></div><div><label>Bottom text</label><input data-pk="v2"></div>
+          <div style="grid-column:1/-1"><label>Top left <small>(photo, Name | flag | car, credit)</small></label><div style="display:flex;gap:6px"><label class="primary" style="flex:none;display:inline-flex;align-items:center;padding:4px 10px;margin:0;cursor:pointer;border:1px solid var(--line2)">Photo&hellip;<input type="file" data-ppic="p1" accept="image/*" hidden></label><input data-pk="n1" style="flex:3;min-width:0" placeholder="Name | FR | lancia"><input data-pk="c1" style="flex:2;min-width:0" placeholder="Photo credit"></div></div>
+          <div style="grid-column:1/-1"><label>Top right <small>(photo, Name | flag | car, credit)</small></label><div style="display:flex;gap:6px"><label class="primary" style="flex:none;display:inline-flex;align-items:center;padding:4px 10px;margin:0;cursor:pointer;border:1px solid var(--line2)">Photo&hellip;<input type="file" data-ppic="p2" accept="image/*" hidden></label><input data-pk="n2" style="flex:3;min-width:0" placeholder="Name | FR | lancia"><input data-pk="c2" style="flex:2;min-width:0" placeholder="Photo credit"></div></div>
+          <div style="grid-column:1/-1"><label>Bottom left <small>(photo, Name | flag | car, credit)</small></label><div style="display:flex;gap:6px"><label class="primary" style="flex:none;display:inline-flex;align-items:center;padding:4px 10px;margin:0;cursor:pointer;border:1px solid var(--line2)">Photo&hellip;<input type="file" data-ppic="p3" accept="image/*" hidden></label><input data-pk="n3" style="flex:3;min-width:0" placeholder="Name | FR | lancia"><input data-pk="c3" style="flex:2;min-width:0" placeholder="Photo credit"></div></div>
+          <div style="grid-column:1/-1"><label>Bottom right <small>(photo, Name | flag | car, credit)</small></label><div style="display:flex;gap:6px"><label class="primary" style="flex:none;display:inline-flex;align-items:center;padding:4px 10px;margin:0;cursor:pointer;border:1px solid var(--line2)">Photo&hellip;<input type="file" data-ppic="p4" accept="image/*" hidden></label><input data-pk="n4" style="flex:3;min-width:0" placeholder="Name | FR | lancia"><input data-pk="c4" style="flex:2;min-width:0" placeholder="Photo credit"></div></div>
+        </div>
+        <div class="note">Scroll on a photo to zoom it, Shift+drag to move it in its frame. Everything can also be clicked and dragged on the preview.</div>
+      </div>
       <div class="grid2">
-        <div class="colOnly"><label id="colSlides">Slide 1 of 3</label><div style="display:flex;gap:6px"><button id="colPrev" style="flex:1" title="PageUp">‹ Previous</button><button id="colNext" style="flex:1" title="PageDown">Next ›</button></div></div>
-        <div class="colOnly"><label>&nbsp;</label><div style="display:flex;gap:6px"><button id="colAddSlide" style="flex:1">Add slide</button><button id="colDelSlide" style="flex:1">Remove this slide</button></div></div>
+        <div class="colOnly slideCtl"><label id="colSlides">Slide 1 of 3</label><div style="display:flex;gap:6px"><button id="colPrev" style="flex:1" title="PageUp">‹ Previous</button><button id="colNext" style="flex:1" title="PageDown">Next ›</button></div></div>
+        <div class="colOnly slideCtl"><label>&nbsp;</label><div style="display:flex;gap:6px"><button id="colAddSlide" style="flex:1">Add slide</button><button id="colDelSlide" style="flex:1">Remove this slide</button></div></div>
         <div><label>Background</label><select id="colBgMode"><option value="theme">Theme glow (Colours)</option><option value="custom">Own colours…</option></select></div>
         <div id="colBgBox"><label>Top / bottom</label><input type="color" id="colBg" value="#0c1714"> <input type="color" id="colBg2" value="#06100d"></div>
         <div><label>Accent colour</label><select id="colAccentMode"><option value="theme">Theme strip</option><option value="gold">Gold</option><option value="custom">Own colour…</option></select> <input type="color" id="colAccent" value="#2fe08a"></div>
@@ -754,6 +775,7 @@
           <div data-for="text"><label>Alignment</label><select id="ciAlign"><option value="left">Left</option><option value="center">Centred</option><option value="right">Right</option></select></div>
           <div data-for="shape"><label>Line width <small>(circle, box)</small></label><input type="range" id="ciLine" min="4" max="60" value="16"></div>
           <div data-for="shape"><label>Opacity</label><input type="range" id="ciAlpha" min="10" max="100" value="100"></div>
+          <div data-for="shape"><label>Fade (colour bar)</label><select id="ciFade"><option value="">No fade</option><option value="r">Fades out to the right</option><option value="l">Fades out to the left</option><option value="d">Fades out downwards</option><option value="u">Fades out upwards</option></select></div>
           <div data-for="text shape photo"><label>Outline <small id="ciStrokeHint"></small></label><div style="display:flex;gap:6px"><input type="range" id="ciStroke" min="0" max="40" value="0" style="flex:1"><input type="color" id="ciStrokeCol" value="#000000" style="width:44px;flex:none"></div></div>
           <div data-for="text shape"><label>Shadow</label><select id="ciShadowK"><option value="soft">Soft</option><option value="hard">Hard (thumbnail look)</option><option value="none">None</option></select></div>
           <div data-for="photo"><label>Picture <small>(a transparent PNG becomes a cut-out)</small></label><input type="file" id="ciPic" accept="image/*"></div>
@@ -1297,6 +1319,13 @@ const MODES = {
     fields:[['name','Detail'],['b','Value'],['flag','Flag'],['badge','Car']], fieldW:{name:'120px',b:'minmax(140px,1fr)'}, right:[], bulk:['name','b','badge','flag'],
     paste:'Detail | Value | Car | Flag\nCo-driver | Scott Martin\nCar | GR Yaris Rally1 | Toyota'
   },
+  // driver profile: the same drawing, opened as the 4:5 one-driver posts (name block on top, two facts, no big number)
+  profile: {
+    label:'Driver profile (one driver)', title:'Josh McErlean', foot:'Powerslide Media', rally:'2027', theme:'siteDark', file:'wrc_driver_profile',
+    show:{flag:true,badge:true,move:false}, labels:false, rightCell:true, rightLabel:'Footer right', quote:true, pro:'signing', proLabel:'Driver profile', defFmt:'ig', proDef:{kicker:'Confirmed',above:'2027 season',first:'Josh',last:'McErlean',flag:'IE',badge:'ford',num:'',team:'M-Sport Ford World Rally Team',bigNum:'off',vpos:'top'}, hlOk:true, checks:true, defLook:'clean',
+    fields:[['name','Detail'],['b','Value'],['flag','Flag'],['badge','Car']], fieldW:{name:'120px',b:'minmax(140px,1fr)'}, right:[], bulk:['name','b','badge','flag'],
+    paste:'Detail | Value | Car | Flag\nCo-driver | Scott Martin\nCar | GR Yaris Rally1 | Toyota'
+  },
   // milestone: "100th start", "50th stage win"
   milestone: {
     label:'Milestone', title:'Milestone', foot:'Powerslide Media', rally:'2026', theme:'siteDark', file:'wrc_milestone',
@@ -1323,6 +1352,18 @@ const MODES = {
     show:{flag:false,badge:false,move:false}, labels:false, rightCell:false, collage:true, thumb:true,
     fields:[], right:[], paste:''
   },
+  // two pairs of photos with a title band between them ("Last time" above, "Next" below): the collage editor on one slide, with a form
+  pairs: {
+    label:'Then / now pairs', title:'Then and now', foot:'', rally:'', theme:'siteDark', file:'wrc_pairs',
+    show:{flag:false,badge:false,move:false}, labels:false, rightCell:false, collage:true, pairs:true, one:true,
+    fields:[], right:[], paste:''
+  },
+  // team line-up / announcement cover: a big picture with the team on it and 2-6 drivers under it, filled from a form
+  lineup: {
+    label:'Driver line-up cover', title:'Line-up', foot:'', rally:'', theme:'siteDark', file:'wrc_lineup',
+    show:{flag:false,badge:false,move:false}, labels:false, rightCell:false, collage:true, lineup:true, one:true,
+    fields:[], right:[], paste:''
+  },
   // after the DirtFish "13 rounds, 6 winners" and team-of-the-week grids: the photo strips in columns
   grid: {
     label:'Photo grid', title:'Winners', foot:'Powerslide Media', rally:'2026', theme:'siteDark', file:'wrc_grid',
@@ -1332,7 +1373,7 @@ const MODES = {
 };
 // the mode menu, by what the post is for
 const MODE_GROUPS=[['Results & standings',['points','results','custom','bars','h2h','fight']],['Race weekend',['preview','form','schedule','entry','live','stagemap','road','weather']],
-  ['News & social',['signing','headline','behind','quote','poll']],['Numbers',['stats','milestone']],['Season',['calendar']],['Photos',['strips','grid','collage']],['Video',['thumb']]];
+  ['News & social',['profile','signing','lineup','headline','behind','quote','poll']],['Numbers',['stats','milestone']],['Season',['calendar']],['Photos',['strips','grid','pairs','collage']],['Video',['thumb']]];
 const HEAD_DEFAULT={kicker:'CHAMPIONS',style:'white',above:'2026 FIA World Rally Championship',below:'',pos:'bottom',size:190,fade:65,
   names:[{name:'Elfyn Evans',flag:'',badge:'toyota'},{name:'Scott Martin',flag:'GB',badge:''},{name:'',flag:'',badge:''}]};
 const STATS_DEFAULT={style:'ladder',pos:'right',size:46,fade:45,head:'',hStyle:'plain',hSize:54,hPos:'stats',fx:1,fy:.5,hfx:.5,hfy:0,
@@ -1349,6 +1390,8 @@ const DEFAULTS = {
   behind:[],
   collage:[],
   thumb:[],
+  pairs:[],
+  lineup:[],
   grid:[],
   preview:[R('Stages','','','','20'),R('Stage km','','','','302.36'),R('Surface','','','','Tarmac')],
   schedule:[R('Shakedown','','','09:01','2.75 km','Thursday'),R('SS1 Forest 1','','','08:05','23.28 km','Friday'),R('SS2 Lakeside 1','','','09:20','19.17 km'),
@@ -1370,6 +1413,7 @@ const DEFAULTS = {
   stagemap:[],
   poll:[R('Elfyn Evans','toyota'),R('Sébastien Ogier','toyota'),R('Thierry Neuville','hyundai')],
   milestone:[],
+  profile:[{...R('Co-driver','','','','Eoin Treacy'),flag:'IE'},{...R('Programme','','','','Full season'),flag:'-'}],
   signing:[R('Co-driver','','','','Scott Martin'),R('Car','toyota','','','GR Yaris Rally1'),R('Programme','','','','Full season')],
   bars:[R('Elfyn Evans','toyota','','','254'),R('Sébastien Ogier','toyota','','','231'),R('Oliver Solberg','toyota','','','198'),R('Thierry Neuville','hyundai','','','176'),
         R('Adrien Fourmaux','hyundai','','','142'),R('Sami Pajari','toyota','','','118'),R('Takamoto Katsuta','toyota','','','97'),R('Esapekka Lappi','hyundai','','','61')],
@@ -4043,10 +4087,11 @@ function loadMode(m){
   $('ig1').textContent=M.thumb?'YouTube thumbnail 1280×720':M.collage?'Export all slides 1080×1350':'Instagram post 1080×1350';$('ig2').textContent=M.thumb?'Full HD 1920×1080':M.collage?'All slides 2160×2700':'Instagram 2160×2700';
   document.querySelectorAll('.colOnly').forEach(e=>e.classList.toggle('colHide',!!M.thumb));document.querySelectorAll('.thumbOnly').forEach(e=>e.classList.toggle('colHide',!M.thumb));
   document.querySelector('.stage').classList.toggle('yt',!!M.thumb);$('tabIg').classList.toggle('colHide',!!M.thumb);$('tabYt').hidden=!M.thumb;
-  $('colHead').textContent=M.thumb?'Thumbnail':'Slides';
+  $('colHead').textContent=M.thumb?'Thumbnail':M.pairs?'Pairs':M.lineup?'Line-up':'Slides';$('pairsBox').hidden=!M.pairs;$('lineupBox').hidden=!M.lineup;
+  if(M.one){document.querySelectorAll('.slideCtl').forEach(e=>e.classList.add('colHide'));$('ig1').textContent='Instagram post 1080×1350';$('ig2').textContent='Instagram 2160×2700';}
   $('colPanoHdr').innerHTML=M.thumb?'Background picture':'Background picture across all slides <small>(one wide photo that carries on as you swipe)</small>';
   if(M.collage){COL_H=M.thumb?810:1800;delete COL_IMG.pano;}
-  if(M.collage){$('rowsUI').hidden=$('quoteUI').hidden=true;COL=JSON.parse(JSON.stringify((s&&s.collage)||(M.thumb?THUMB_DEFAULT:COL_DEFAULT)));if(!COL.bgMode)COL.bgMode='custom';if(!COL.accentMode)COL.accentMode='custom';COL_SEL=-1;COL_SLIDE=0;COL_HIST.length=0;colUI();if(ready)colLoadImgs();}
+  if(M.collage){$('rowsUI').hidden=$('quoteUI').hidden=true;COL=JSON.parse(JSON.stringify((s&&s.collage)||(M.thumb?THUMB_DEFAULT:M.pairs?PAIRS_DEFAULT:M.lineup?LINEUP_DEFAULT:COL_DEFAULT)));if(!COL.bgMode)COL.bgMode='custom';if(!COL.accentMode)COL.accentMode='custom';if(M.lineup){if(!COL.lineup)COL.lineup=JSON.parse(JSON.stringify(LINEUP_DEFAULT.lineup));if(!COL.items.length)lineupBuild(COL);}COL_SEL=-1;COL_SLIDE=0;COL_HIST.length=0;colUI();if(ready)colLoadImgs();}
   if(M.strips){SS=normStrips(s&&s.strips,M.grid?GRID_DEFAULT:STRIPS_DEFAULT);STRIP_IMG.length=0;buildStripUI();if(ready)loadStripImgs();}
   const q={...QUOTE_DEFAULT,...((s&&s.quote)||{})};
   $('qFade').value=q.fade??65;$('qShade').value=q.shade||'auto';$('qText').value=q.text;$('qSub').value=q.sub;$('qWho').value=q.who||'';$('qWs').value=q.ws||100;$('qWl').value=q.wl||'1';$('qSs').value=q.ss||100;$('qSl').value=q.sl||'1';$('qCase').value=q.tcase||'upper';$('qInk').value=q.ink||'#ffffff';$('qStyle').value=q.style;annUI();$('qPlace').value=q.place;
@@ -4056,10 +4101,11 @@ function loadMode(m){
   $('qSize').value=q.size;$('qZoom').value=q.zoom;$('qFx').value=q.fx;$('qFy').value=q.fy;
   $('qColor').value=q.boxColor;$('qCustom').value=q.boxCustom;$('qAlign').value=q.align;$('qCustomBox').hidden=q.boxColor!=='custom';
   {const lt=document.querySelector('.paneltabs [data-tab=layout]');if(lt){lt.hidden=!!M.collage;if(M.collage&&lt.classList.contains('on'))lt.parentElement.querySelector('[data-tab=content]').click();}}
+  if(!s&&M.defFmt){$('previewIg').checked=M.defFmt==='ig';$('previewStory').checked=$('previewWide').checked=false;}
   $('proUI').hidden=!M.pro;$('tabStory').classList.toggle('colHide',!!M.collage);$('tabWide').classList.toggle('colHide',!!M.collage);$('wideBtns').classList.toggle('colHide',!!M.collage);
   if(M.pro){
     document.querySelectorAll('#proUI [data-pro]').forEach(e=>e.hidden=e.dataset.pro!==M.pro);$('proHead').textContent=M.proLabel;
-    const p={...PRO_DEFAULT[M.pro],...((s&&s.pro)||{})};loadPro(M.pro,p);
+    const p={...PRO_DEFAULT[M.pro],...(M.proDef||{}),...((s&&s.pro)||{})};loadPro(M.pro,p);
     PRO_OFF=JSON.parse(JSON.stringify(p.off||{}));PRO_CROP=JSON.parse(JSON.stringify(p.crop||[]));
     SLOT_IMG.length=0;if(ready)loadSlotImgs();
     if(M.pro==='stagemap'){STAGE.track=(s&&s.track)||null;MAPC.key='';smInfo();}
@@ -4303,7 +4349,7 @@ async function openProject(file){
   }
   if(Array.isArray(pics.slots))for(let i=0;i<(M.slots||0);i++){const d=pics.slots[i];await idb('readwrite',st=>d?st.put(d,slotKey(i,m)):st.delete(slotKey(i,m))).catch(()=>{});}
   if(proj.state.brand)loadBrand(proj.state.brand);
-  if(pics.collage)for(const [id,d] of Object.entries(pics.collage)){delete COL_IMG[id];if(d)await idb('readwrite',st=>st.put(d,colKey(id,m))).catch(()=>{});}
+  if(pics.collage)for(const [id,d] of Object.entries(pics.collage)){delete COL_IMG[id];await idb('readwrite',st=>d?st.put(d,colKey(id,m)):st.delete(colKey(id,m))).catch(()=>{});}
   if(proj.logo&&PS_LOGOS[proj.logo])$('logo').value=proj.logo;
   $('previewIg').checked=proj.format==='ig';$('previewStory').checked=proj.format==='story';$('previewWide').checked=proj.format==='wide';
   loadMode(m);
@@ -4338,6 +4384,105 @@ const THUMB_DEFAULT={slides:1,bgMode:'theme',bg:'#0c1714',bg2:'#06100d',accentMo
   {t:'text',text:'WHO WON IT?',x:70,y:600,size:70,color:'#111111',style:'plain',box:true,boxCol:'accent',rot:-2,align:'left'},
   {t:'shape',shape:'arrow',x:600,y:430,w:250,h:130,color:'#ff2a2a',line:16,stroke:6,strokeCol:'#ffffff',shadowK:'hard',alpha:100,rot:-18}
 ]};
+// then / now pairs: k names the item each field of the form fills
+const PAIRS_DEFAULT=(()=>{
+  const ph=(n,x,y)=>({t:'photo',id:'pairs'+n,k:'p'+n,x,y,w:715,h:730,rot:0,border:0,zoom:1,fx:.5,fy:.5,shadow:false});
+  const tx=(k,text,x,y,size,o)=>({t:'text',k,text,x,y,size,color:'white',style:'plain',box:false,rot:0,align:'left',shadowK:'none',...o});
+  const bar=(y,h,o)=>({t:'shape',shape:'bar',x:0,y,w:1440,h,color:'accent',line:16,stroke:0,strokeCol:'#000000',shadowK:'none',alpha:100,rot:0,...o});
+  const nm=(n,text,x,y)=>({t:'names',k:'n'+n,text,x,y,size:58,stack:false,rot:0});
+  const cr=(n,x,y)=>tx('c'+n,'',x,y,27,{box:true,boxCol:'#0b1f1b'}),lab={box:true,boxCol:'accent',minW:196};
+  return {slides:1,bgMode:'theme',bg:'#0c1714',bg2:'#06100d',accentMode:'theme',accent:'#2fe08a',items:[
+    ph(1,0,0),ph(2,725,0),ph(3,0,1070),ph(4,725,1070),
+    bar(0,230,{color:'#000000',alpha:60,fade:'d'}),bar(730,8),bar(1062,8),
+    {t:'logo',x:1139,y:30,size:80,ink:'white',rot:0},
+    tx('l1','Last time',48,771,38,lab),tx('v1','Rally Finland 2016',266,775,44),
+    tx('title',"Brothers in the WRC's top class",48,864,84),
+    tx('l2','Next',48,983,38,lab),tx('v2','Rallye Monte-Carlo 2027',266,987,44),
+    nm(1,'Khalid Al-Qassimi | AE | citroen',24,643),nm(2,'Abdullah Al-Qassimi | AE | ford',749,643),
+    nm(3,'Léo Rossel | FR | rallyone',24,1096),nm(4,'Yohan Rossel | FR | lancia',749,1096),
+    cr(1,24,26),cr(2,749,26),cr(3,24,1744),cr(4,749,1744)]};
+})();
+const pairsItem=k=>COL.items.find(o=>o.k===k);
+// shrink an item from its stock size until it fits the room it has
+function pairsFit(it,size,room){it.size=size;const w=colSize(it)[0];if(w>room)it.size=Math.max(12,Math.floor(size*room/w));}
+function pairsSet(k,v){
+  let it=pairsItem(k);
+  if(!it){const d=PAIRS_DEFAULT.items.find(o=>o.k===k);if(!d)return;it=JSON.parse(JSON.stringify(d));COL.items.push(it);}   // typed into a field whose item was deleted
+  it.text=v;
+  if(k==='title')pairsFit(it,84,1344);
+  else if(k[0]==='n')pairsFit(it,58,667);
+  else if(k[0]==='c')pairsFit(it,27,k==='c2'?360:667);   // top right shares its line with the logo
+  else{   // the two labels keep one width, and the texts start after it
+    const ls=['l1','l2'].map(pairsItem).filter(Boolean);ls.forEach(o=>o.minW=196);
+    const w=Math.max(...ls.filter(o=>o.text).map(o=>colSize(o)[0]),0);ls.forEach(o=>o.minW=w||196);
+    [1,2].forEach(n=>{const l=pairsItem('l'+n),t=pairsItem('v'+n);if(!t)return;if(l)t.x=l.x+(l.text?w+22:0);pairsFit(t,44,1392-t.x);});
+  }
+}
+function pairsUI(){
+  if(!MODES[MODE].pairs)return;
+  document.querySelectorAll('[data-pk]').forEach(e=>{const it=pairsItem(e.dataset.pk);if(document.activeElement!==e)e.value=it?it.text||'':'';});
+}
+function initPairsUI(){
+  const box=$('pairsBox');let editing=false;
+  box.addEventListener('input',e=>{const k=e.target.dataset.pk;if(!k)return;if(!editing){colPush();editing=true;}pairsSet(k,e.target.value);colUI();redraw();});
+  box.addEventListener('change',e=>{editing=false;const k=e.target.dataset.ppic;if(!k)return;const f=e.target.files[0];e.target.value='';if(!f)return;
+    colPush();let it=pairsItem(k);if(!it){it=JSON.parse(JSON.stringify(PAIRS_DEFAULT.items.find(o=>o.k===k)));COL.items.unshift(it);}
+    COL_SEL=COL.items.indexOf(it);colSetPhoto(it.id,f);colUI();redraw();});
+}
+// line-up: COL.lineup holds what the form says, k names the item each part of it draws
+function lineupHead(H){
+  const bar=(k,x,y,w,h,alpha,o)=>({t:'shape',shape:'bar',k,x,y,w,h,color:'bg',line:16,stroke:0,strokeCol:'#000000',alpha,rot:0,shadowK:'none',...o});
+  const tx=(k,x,y,size,color)=>({t:'text',k,text:'',x,y,size,color,style:'plain',box:false,rot:0,align:'left',shadowK:'soft'});
+  return [{t:'photo',id:'lineup0',k:'lu0',x:0,y:0,w:1440,h:H,rot:0,border:0,zoom:1,fx:.5,fy:.5,shadow:false},
+    bar('luh1',0,0,1440,H,30),bar('luh2',0,0,1150,H,92,{fade:'r'}),bar('luh3',0,0,1440,200,55,{fade:'d'}),bar('luh4',0,H-140,1440,140,100,{fade:'u'}),
+    {t:'logo',k:'luh5',x:1098,y:62,size:84,ink:'white',rot:0},bar('luh6',72,54,120,10,100,{color:'accent'}),
+    tx('luteam',64,80,170,'white'),tx('luhead',70,270,80,'accent')];
+}
+function lineupBlocks(n){
+  const rows=n<4?[n]:[Math.floor(n/2),Math.ceil(n/2)],ph=rows.length>1?364:578,G=8,LH=142,H=1800-rows.length*(ph+LH)-(rows.length-1)*G,out=[];let i=0;
+  rows.forEach((c,r)=>{const w=(1440-G*(c-1))/c,y=H+r*(ph+LH+G);
+    for(let q=0;q<c;q++){const x=q*(w+G),d='lu'+(++i),bar=(k,yy,h,color)=>({t:'shape',shape:'bar',k:d+k,x,y:yy,w,h,color,line:16,stroke:0,strokeCol:'#000000',alpha:100,rot:0,shadowK:'none'});
+      const tx=(k,dx,yy,size,color,o)=>({t:'text',k:d+k,text:'',x:x+dx,y:yy,size,color,style:'plain',box:false,rot:0,align:'left',shadowK:'soft',...o});
+      out.push({t:'photo',id:'lineup'+i,k:d,x,y,w,h:ph,rot:0,border:0,zoom:1,fx:.5,fy:.5,shadow:false},bar('bar',y+ph,LH,'bg'),bar('line',y+ph,6,'accent'),
+        {t:'flag',k:d+'flag',code:'',x:x+30,y:y+ph+49,size:51,rot:0},tx('first',127,y+ph+27,28,'#c9d3e3'),tx('last',127,y+ph+67,54,'white'),tx('tag',20,y+20,28,'#111111',{box:true,boxCol:'accent'}));}
+  });
+  return {H,out};
+}
+const lineupItem=(k,c=COL)=>c.items.find(o=>o.k===k);
+// put the form's words into the items; size only the ones that changed, so hand-made sizes stay
+function lineupText(c,k,v,size,room){const it=lineupItem(k,c);if(!it||it.text===v)return;it.text=v;it.size=size;const w=colSize(it)[0];if(w>room)it.size=Math.max(12,Math.floor(size*room/w));}
+function lineupFill(c){
+  const L=c.lineup;lineupText(c,'luteam',L.team||'',170,980);lineupText(c,'luhead',L.head||'',80,1300);
+  for(let i=1;i<=L.n;i++){
+    const d=L.d[i-1]||(L.d[i-1]={name:'',tag:''}),[name,flag]=String(d.name||'').split('|').map(s=>s.trim()),p=name.split(/\s+/),first=p.length>1?p.shift():'',f=lineupItem('lu'+i+'flag',c),ph=lineupItem('lu'+i+'bar',c),w=ph?ph.w:474;
+    if(f){const code=matchFlag(flag||'');f.code=code==='-'?'':code;}
+    lineupText(c,'lu'+i+'first',first,28,w-147);lineupText(c,'lu'+i+'last',p.join(' ').toUpperCase(),54,w-147);lineupText(c,'lu'+i+'tag',d.tag||'',28,w-40);
+  }
+}
+// lay the blocks out for n drivers; crops, and anything added by hand, are kept
+function lineupBuild(c){
+  const B=lineupBlocks(c.lineup.n),fresh=[...lineupHead(B.H),...B.out],mine=c.items.filter(o=>!/^lu(\d|h|team|head)/.test(o.k||''));
+  fresh.forEach(o=>{const was=c.items.find(p=>p.k===o.k);if(was&&o.t==='photo'){o.zoom=was.zoom;o.fx=was.fx;o.fy=was.fy;}});
+  c.items=[...fresh,...mine];lineupFill(c);
+}
+const LINEUP_DEFAULT={slides:1,bgMode:'custom',bg:'#0b1426',bg2:'#0b1426',accentMode:'gold',accent:'#2fe08a',items:[],lineup:{team:'M-SPORT',head:'2027 DRIVER LINEUP',n:5,d:[
+  {name:'Josh McErlean | IE',tag:'FULL SEASON'},{name:'Jon Armstrong | IE',tag:'FULL SEASON'},{name:'Romet J\u00fcrgenson | EE',tag:'PART-TIME'},{name:'Robert Virves | EE',tag:'PART-TIME'},{name:'M\u0101rti\u0146\u0161 Sesks | LV',tag:'PART-TIME'},{name:'',tag:''}]}};
+function lineupUI(){
+  if(!MODES[MODE].lineup||!COL.lineup)return;const L=COL.lineup,act=document.activeElement;
+  $('luN').value=L.n;document.querySelectorAll('#luRows [data-lrow]').forEach(e=>e.hidden=+e.dataset.lrow>L.n);
+  document.querySelectorAll('[data-lk]').forEach(e=>{const m=e.dataset.lk.match(/^(name|tag)(\d)$/);if(e!==act)e.value=(m?(L.d[m[2]-1]||{})[m[1]]:L[e.dataset.lk])||'';});
+}
+function initLineupUI(){
+  $('luRows').innerHTML=[1,2,3,4,5,6].map(i=>`<div data-lrow="${i}" style="margin-top:8px"><label>Driver ${i} <small>(photo, Name | flag, label)</small></label><div style="display:flex;gap:6px"><label class="primary" style="flex:none;display:inline-flex;align-items:center;padding:4px 10px;margin:0;cursor:pointer;border:1px solid var(--line2)">Photo&hellip;<input type="file" data-lpic="${i}" accept="image/*" hidden></label><input data-lk="name${i}" style="flex:3;min-width:0" placeholder="Name | FR"><input data-lk="tag${i}" style="flex:2;min-width:0" placeholder="FULL SEASON"></div></div>`).join('');
+  const box=$('lineupBox');let editing=false;
+  box.addEventListener('input',e=>{const k=e.target.dataset.lk;if(!k)return;if(!editing){colPush();editing=true;}
+    const L=COL.lineup,m=k.match(/^(name|tag)(\d)$/);if(m)(L.d[m[2]-1]||(L.d[m[2]-1]={name:'',tag:''}))[m[1]]=e.target.value;else L[k]=e.target.value;
+    lineupFill(COL);colUI();redraw();});
+  box.addEventListener('change',e=>{editing=false;
+    if(e.target.id==='luN'){colPush();COL.lineup.n=+e.target.value;lineupBuild(COL);COL_SEL=-1;colUI();redraw();colLoadImgs();return;}
+    const i=e.target.dataset.lpic;if(i===undefined)return;const f=e.target.files[0];e.target.value='';if(!f)return;
+    colPush();if(!lineupItem('lu'+i))lineupBuild(COL);COL_SEL=COL.items.indexOf(lineupItem('lu'+i));colSetPhoto('lineup'+i,f);colUI();redraw();});
+}
 let COL=JSON.parse(JSON.stringify(COL_DEFAULT)),COL_SLIDE=0,COL_SEL=-1,COL_T=THEMES.siteDark,COL_GUIDES=[];
 const COL_IMG={};   // photo id -> image (pictures kept in IndexedDB as colPhoto_<id>)
 const colKey=(id,m=MODE)=>'colPhoto_'+id+(id==='pano'&&MODES[m]&&MODES[m].thumb?'_thumb':'');   // the background picture is kept apart per mode
@@ -4349,7 +4494,7 @@ function colAccent(){
   const m=String(COL_T.strip[0]).match(/rgba?\((\d+),(\d+),(\d+)/);
   return m?'#'+[m[1],m[2],m[3]].map(v=>(+v).toString(16).padStart(2,'0')).join(''):COL.accent;
 }
-function colInk(c){return c==='accent'?colAccent():c==='white'?'#ffffff':c==='black'?'#111111':c==='gold'?tk(COL_T,'hl')[1][1]:c;}
+function colInk(c){return c==='bg'?COL.bg:c==='accent'?colAccent():c==='white'?'#ffffff':c==='black'?'#111111':c==='gold'?tk(COL_T,'hl')[1][1]:c;}
 const colLines=it=>String(it.text||'').split('\n');
 // "Name | flag | car" per line -> name tiles
 function colNames(it){return String(it.text||'').split('\n').map(l=>l.split('|').map(x=>x.trim())).filter(p=>p[0]).map(([name,flag,badge])=>{
@@ -4357,12 +4502,13 @@ function colNames(it){return String(it.text||'').split('\n').map(l=>l.split('|')
   return {name,flag:flag||'',badge:key};});}
 function colSize(it){
   if(it.t==='photo'||it.t==='shape')return [it.w,it.h];
+  if(it.t==='flag')return [Math.round(it.size*73/51),it.size];
   if(it.t==='logo'){const lg=PS_IMG[$('logo').value]||PS_IMG.media;return lg?[it.size*lg.width/lg.height,it.size]:[it.size,it.size];}
   if(it.t==='names'){const ns=colNames(it),g=Math.round(it.size*.25),ws=ns.map(n=>nameChip(measureCtx,0,0,it.size,n,COL_T,true));
     if(!ns.length)return [it.size*4,it.size];
     return it.stack?[Math.max(...ws),ns.length*(it.size+5)+(ns.length-1)*g]:[ws.reduce((a,b)=>a+b,0)+g*(ns.length-1),it.size+5];}
   measureCtx.font=`700 ${it.size}px "WRC Clean"`;const ls=colLines(it),pad=it.box?Math.round(it.size*.28):0;
-  return [Math.max(...ls.map(l=>measureCtx.measureText(l).width))+pad*2,ls.length*Math.round(it.size*(it.box?1.32:1.08))];
+  return [Math.max(it.box&&it.minW||0,Math.max(...ls.map(l=>measureCtx.measureText(l).width))+pad*2),ls.length*Math.round(it.size*(it.box?1.32:1.08))];
 }
 function colDrawItem(ctx,it){
   const [w,h]=colSize(it);
@@ -4389,8 +4535,10 @@ function colDrawItem(ctx,it){
     else ctx.rect(0,0,w,h);
     colShadow(ctx,it,Math.min(w,h));ctx.lineJoin='round';
     if(s>0){ctx.strokeStyle=it.strokeCol||'#ffffff';ctx.lineWidth=filled?2*s:lw+2*s;ctx.stroke();ctx.shadowColor='transparent';}
-    if(filled){ctx.fillStyle=colInk(it.color||'#ff2a2a');ctx.fill();}else{ctx.lineJoin='miter';ctx.strokeStyle=colInk(it.color||'#ff2a2a');ctx.lineWidth=lw;ctx.stroke();}
+    if(filled){const ink=colInk(it.color||'#ff2a2a');if(it.fade&&it.shape==='bar'){const f=it.fade,g=ctx.createLinearGradient(f==='l'?w:0,f==='u'?h:0,f==='r'?w:0,f==='d'?h:0);[[0,1],[.3,.82],[.6,.42],[.85,.12],[1,0]].forEach(([o,a])=>g.addColorStop(o,colFadeInk(ink,a)));ctx.fillStyle=g;}else ctx.fillStyle=ink;ctx.fill();}else{ctx.lineJoin='miter';ctx.strokeStyle=colInk(it.color||'#ff2a2a');ctx.lineWidth=lw;ctx.stroke();}
     ctx.shadowColor='transparent';ctx.globalAlpha=1;
+  }else if(it.t==='flag'){
+    if(it.code)drawFlagTile(ctx,0,0,w,h,it.code,COL_T);
   }else if(it.t==='logo'){
     const lg=PS_IMG[$('logo').value]||PS_IMG.media;
     if(lg){ctx.filter=(it.ink==='white'?'invert(1) ':'')+(it.ink==='own'?'':'drop-shadow(0 2px 6px rgba(0,0,0,.45))');ctx.drawImage(lg,0,0,w,h);ctx.filter='none';}
@@ -4401,9 +4549,9 @@ function colDrawItem(ctx,it){
     ctx.font=`700 ${it.size}px "WRC Clean"`;ctx.textBaseline='alphabetic';ctx.textAlign='left';
     const ls=colLines(it),pad=it.box?Math.round(it.size*.28):0,lh=Math.round(it.size*(it.box?1.32:1.08)),cap=it.size*.78,ink=colInk(it.color);
     ls.forEach((l,i)=>{
-      const lw=ctx.measureText(l).width,x=it.align==='center'?(w-lw)/2-pad:it.align==='right'?w-lw-2*pad:0,y=i*lh;
+      const lw=ctx.measureText(l).width,mw=it.box&&it.minW?Math.max(it.minW,lw+pad*2):0,x=mw?(mw-lw)/2-pad:it.align==='center'?(w-lw)/2-pad:it.align==='right'?w-lw-2*pad:0,y=i*lh;
       const base=y+(it.box?(lh-Math.round(it.size*.12))/2+cap/2:cap);
-      if(it.box&&l){ctx.fillStyle=colInk(it.boxCol||'accent');ctx.fillRect(x,y,lw+pad*2,lh-Math.round(it.size*.12));}
+      if(it.box&&l){ctx.fillStyle=colInk(it.boxCol||'accent');ctx.fillRect(mw?0:x,y,mw||lw+pad*2,lh-Math.round(it.size*.12));}
       const glitch=it.style==='glitch';
       if(it.shadowK==='hard'||(!it.box&&!glitch&&it.shadowK!=='none'))colShadow(ctx,it,it.size);
       if(it.stroke>0&&it.style!=='outline'&&l){ctx.lineJoin='round';ctx.lineWidth=it.stroke*2;ctx.strokeStyle=it.strokeCol||'#000000';ctx.strokeText(l,x+pad,base);ctx.shadowColor='transparent';}
@@ -4416,6 +4564,7 @@ function colDrawItem(ctx,it){
   ctx.restore();
 }
 // shadow for text and shapes: soft (the default), hard (offset, no blur: the thumbnail look) or none
+function colFadeInk(c,a){const x=colFadeInk.cx||(colFadeInk.cx=document.createElement('canvas').getContext('2d'));x.fillStyle='#000';x.fillStyle=c;const v=x.fillStyle;if(v[0]==='#'){const n=parseInt(v.slice(1),16);return `rgba(${n>>16},${n>>8&255},${n&255},${a})`;}const m=v.match(/[\d.]+/g)||[0,0,0,1];return `rgba(${m[0]},${m[1]},${m[2]},${(m[3]??1)*a})`;}
 function colShadow(ctx,it,size){
   const k=it.shadowK||'soft';
   if(k==='hard'){ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=0;ctx.shadowOffsetX=ctx.shadowOffsetY=Math.max(3,Math.round(size*.06));}
@@ -4512,7 +4661,7 @@ function colSetPhoto(id,file){
     c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);{const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(im,0,0,c.width,c.height);};URL.revokeObjectURL(url);
     const data=cut?c.toDataURL('image/png'):c.toDataURL('image/jpeg',.95);
     const it=COL.items.find(o=>o.t==='photo'&&o.id===id);
-    if(it){it.cutout=cut;if(cut){   // a cut-out frame takes the figure's shape, fitted inside the frame it was dropped on
+    if(it){it.cutout=cut;if(MODES[MODE].one){it.zoom=1;it.fx=it.fy=.5;}if(cut){   // a cut-out frame takes the figure's shape, fitted inside the frame it was dropped on
       const r=c.width/c.height,cx=it.x+it.w/2,cy=it.y+it.h/2;if(it.w/it.h>r)it.w=Math.round(it.h*r);else it.h=Math.round(it.w/r);
       it.x=Math.round(cx-it.w/2);it.y=Math.round(cy-it.h/2);it.zoom=1;it.fx=it.fy=.5;}colUI();}
     loadImg(data).then(img=>{COL_IMG[id]=img;redraw();});idb('readwrite',st=>st.put(data,colKey(id))).catch(()=>{});
@@ -4527,7 +4676,7 @@ function colCopy(){
   const c={...it,slideX:it.x-Math.floor((it.x+colSize(it)[0]/2)/COL_W)*COL_W};
   try{localStorage.setItem('colClip',JSON.stringify(c));}catch(e){}
   if(it.t==='photo')getIdb(colKey(it.id)).then(d=>idb('readwrite',st=>d?st.put(d,'colClipPhoto'):st.delete('colClipPhoto'))).catch(()=>{});
-  saveMsg({photo:'Photo',logo:'Logo',names:'Name tiles',text:'Text',shape:'Shape'}[it.t]+' copied.');
+  saveMsg({photo:'Photo',logo:'Logo',flag:'Flag',names:'Name tiles',text:'Text',shape:'Shape'}[it.t]+' copied.');
 }
 async function colPaste(){
   let c=null;try{c=JSON.parse(localStorage.getItem('colClip'));}catch(e){}
@@ -4600,6 +4749,7 @@ function colDelSlide(){
 }
 // the panel for the selected item
 function colUI(){
+  pairsUI();lineupUI();
   $('colSlides').textContent=`Slide ${COL_SLIDE+1} of ${COL.slides}`;
   $('colBgMode').value=COL.bgMode||'custom';$('colBg').value=COL.bg;$('colBg2').value=COL.bg2||COL.bg;$('colBgBox').hidden=$('colBgMode').value==='theme';
   $('colAccentMode').value=COL.accentMode||'custom';$('colAccent').value=COL.accent;$('colAccent').hidden=$('colAccentMode').value!=='custom';
@@ -4609,12 +4759,12 @@ function colUI(){
   const it=COL.items[COL_SEL],box=$('colItem');box.hidden=!it;['colDel','colUp','colDown','colDup','colCopy','colReset'].forEach(id=>$(id).disabled=!it);
   if(!it)return;
   box.querySelectorAll('[data-for]').forEach(e=>e.hidden=!e.dataset.for.split(' ').includes(it.t));
-  $('colKind').textContent=it.t==='shape'?({arrow:'Arrow',ring:'Circle',box:'Box',bar:'Colour bar'}[it.shape]||'Shape'):it.t==='photo'&&it.cutout?'Cut-out photo':{photo:'Photo',logo:'Logo',names:'Name tiles',text:'Text'}[it.t];
+  $('colKind').textContent=it.t==='shape'?({arrow:'Arrow',ring:'Circle',box:'Box',bar:'Colour bar'}[it.shape]||'Shape'):it.t==='photo'&&it.cutout?'Cut-out photo':{photo:'Photo',logo:'Logo',flag:'Flag',names:'Name tiles',text:'Text'}[it.t];
   $('ciText').value=it.text||'';$('ciNames').value=it.t==='names'?it.text||'':'';$('ciSize').value=it.size||50;$('ciChip').value=it.size||62;$('ciStack').checked=!!it.stack;
   $('ciColor').value=/^#/.test(it.color)?'custom':(it.color||'white');$('ciCustom').value=/^#/.test(it.color)?it.color:'#ffffff';$('ciCustom').hidden=$('ciColor').value!=='custom';
-  $('ciStyle').value=it.style||'plain';$('ciBox').checked=!!it.box;$('ciBoxCol').value=it.boxCol&&/^#/.test(it.boxCol)?it.boxCol:'accent';$('ciAlign').value=it.align||'left';
+  $('ciStyle').value=it.style||'plain';$('ciBox').checked=!!it.box;$('ciBoxCol').value=it.boxCol||'accent';$('ciAlign').value=it.align||'left';
   $('ciRot').value=it.rot||0;$('ciBorder').value=it.border||0;$('ciZoom').value=it.zoom||1;$('ciFx').value=it.fx??.5;$('ciFy').value=it.fy??.5;$('ciShadow').checked=it.shadow!==false;
-  $('ciShape').value=it.shape||'arrow';$('ciLine').value=it.line||16;$('ciAlpha').value=it.alpha??100;$('ciShadowK').value=it.shadowK||'soft';
+  $('ciShape').value=it.shape||'arrow';$('ciLine').value=it.line||16;$('ciAlpha').value=it.alpha??100;$('ciFade').value=it.fade||'';$('ciShadowK').value=it.shadowK||'soft';
   $('ciStroke').value=it.stroke||0;$('ciStrokeCol').value=it.strokeCol||(it.t==='text'?'#000000':'#ffffff');
   $('ciStrokeHint').textContent=it.t==='photo'?(it.cutout?'(traced round the figure)':'(round the frame)'):'';
   if((it.t==='photo'||it.t==='shape')&&document.activeElement!==$('ciScale')){$('ciW').value=it.w;$('ciH').value=it.h;$('ciScale').value=100;colScaleBase=[it.w,it.h];}
@@ -4626,13 +4776,13 @@ function colFromUI(){
   const it=COL.items[COL_SEL];if(!it)return;
   if(!colEditing){colPush();colEditing=true;}
   it.rot=+$('ciRot').value;
-  if(it.t==='text'){it.text=$('ciText').value;it.size=+$('ciSize').value;it.color=$('ciColor').value==='custom'?$('ciCustom').value:$('ciColor').value;it.style=$('ciStyle').value;
-    it.box=$('ciBox').checked;it.boxCol=$('ciBoxCol').value;it.align=$('ciAlign').value;$('ciCustom').hidden=$('ciColor').value!=='custom';}
+  if(it.t==='text'){it.text=$('ciText').value;it.size=+$('ciSize').value;it.color=$('ciColor').value==='custom'?$('ciCustom').value:$('ciColor').value||it.color;it.style=$('ciStyle').value;
+    it.box=$('ciBox').checked;it.boxCol=$('ciBoxCol').value||it.boxCol;it.align=$('ciAlign').value;$('ciCustom').hidden=$('ciColor').value!=='custom';}
   if(it.t==='names'){it.text=$('ciNames').value;it.size=+$('ciChip').value;it.stack=$('ciStack').checked;}
   if(it.t==='text'||it.t==='shape'||it.t==='photo'){it.stroke=+$('ciStroke').value;it.strokeCol=$('ciStrokeCol').value;}
   if(it.t==='text'||it.t==='shape')it.shadowK=$('ciShadowK').value;
-  if(it.t==='shape'){it.shape=$('ciShape').value;it.color=$('ciColor').value==='custom'?$('ciCustom').value:$('ciColor').value;$('ciCustom').hidden=$('ciColor').value!=='custom';
-    it.line=+$('ciLine').value;it.alpha=+$('ciAlpha').value;}
+  if(it.t==='shape'){it.shape=$('ciShape').value;it.color=$('ciColor').value==='custom'?$('ciCustom').value:$('ciColor').value||it.color;$('ciCustom').hidden=$('ciColor').value!=='custom';
+    it.line=+$('ciLine').value;it.alpha=+$('ciAlpha').value;it.fade=$('ciFade').value;}
   if(it.t==='photo'||it.t==='shape'){const cx=it.x+it.w/2,cy=it.y+it.h/2,f=+$('ciScale').value/100;
     let w=+$('ciW').value,h=+$('ciH').value;if(document.activeElement===$('ciScale')&&colScaleBase){w=colScaleBase[0]*f;h=colScaleBase[1]*f;}
     it.w=Math.max(40,Math.round(w));it.h=Math.max(40,Math.round(h));it.x=Math.round(cx-it.w/2);it.y=Math.round(cy-it.h/2);$('ciW').value=it.w;$('ciH').value=it.h;}
@@ -4666,6 +4816,7 @@ function ytPreviews(strip){
   strip.querySelectorAll('canvas').forEach(c=>{const x=c.getContext('2d'),k=c.width/COL_W;x.setTransform(k,0,0,k,0,0);render(x,st);x.setTransform(1,0,0,1,0,0);ytTime(x,0,c.width,c.height);});
 }
 function initCollageUI(cv,toCanvas){
+  initPairsUI();initLineupUI();
   const on=()=>MODES[MODE].collage,pano=e=>{const p=toCanvas(e);return {x:p.x+COL_SLIDE*COL_W,y:p.y};};
   const go=d=>{COL_SLIDE=Math.max(0,Math.min(COL.slides-1,COL_SLIDE+d));COL_SEL=-1;colUI();redraw();};
   $('colPrev').onclick=()=>go(-1);$('colNext').onclick=()=>go(1);$('colAddSlide').onclick=colAddSlide;$('colDelSlide').onclick=colDelSlide;
@@ -4692,7 +4843,7 @@ function initCollageUI(cv,toCanvas){
     const fs=[...(e.clipboardData?.files||[])].filter(f=>/^image\//.test(f.type));e.preventDefault();
     if(fs.length)colAddPhotos(fs);else colPaste();});
   $('ciPic').addEventListener('change',()=>{const it=COL.items[COL_SEL];if(it&&it.t==='photo')colSetPhoto(it.id,$('ciPic').files[0]);$('ciPic').value='';});
-  ['ciText','ciNames','ciSize','ciChip','ciStack','ciColor','ciCustom','ciStyle','ciBox','ciBoxCol','ciAlign','ciRot','ciBorder','ciZoom','ciFx','ciFy','ciShadow','ciScale','ciW','ciH','ciInk','ciLogoSize','ciShape','ciLine','ciAlpha','ciStroke','ciStrokeCol','ciShadowK'].forEach(id=>{
+  ['ciText','ciNames','ciSize','ciChip','ciStack','ciColor','ciCustom','ciStyle','ciBox','ciBoxCol','ciAlign','ciRot','ciBorder','ciZoom','ciFx','ciFy','ciShadow','ciScale','ciW','ciH','ciInk','ciLogoSize','ciShape','ciLine','ciAlpha','ciFade','ciStroke','ciStrokeCol','ciShadowK'].forEach(id=>{
     $(id).addEventListener('input',colFromUI);$(id).addEventListener('change',()=>{colEditing=false;if(id==='ciScale'){$(id).blur();colUI();}if(id==='ciShape')colUI();});});
   let drag=null;
   cv.addEventListener('pointerdown',e=>{
@@ -4753,7 +4904,7 @@ async function colExport(scale){
     COL_SLIDE=k;
     withFormat('ig',()=>{const c=document.createElement('canvas');c.width=1080*scale;c.height=1350*scale;
       const x=c.getContext('2d');x.scale(.75*scale,.75*scale);render(x,readState());
-      download(c,`${MODES[MODE].file}_${k+1}of${COL.slides}_${c.width}x${c.height}.png`);});
+      download(c,`${MODES[MODE].file}_${MODES[MODE].one&&COL.slides===1?'ig':k+1+'of'+COL.slides}_${c.width}x${c.height}.png`);});
     await new Promise(r=>setTimeout(r,350));
   }
   COL_SLIDE=keep;COL_SEL=sel;redraw();

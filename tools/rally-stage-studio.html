@@ -218,6 +218,7 @@
     <div class="sidebar-header collapsible" data-target="stage-meta-block"><span><span class="chev">▾</span>Stage Details</span></div>
     <div class="stage-meta" id="stage-meta-block">
       <div class="meta-wide"><label>Rally / Event</label><input id="meta-rally" type="text" placeholder="e.g. Rally Finland" oninput="updateStageMeta()"></div>
+      <div class="meta-wide"><label>Rally logo (shown on the exported map)</label><div style="display:flex;align-items:center;gap:8px"><input type="file" id="rally-logo-input" accept="image/*" style="display:none"><button class="btn" type="button" style="padding:3px 8px;font-size:11px;" onclick="document.getElementById('rally-logo-input').click()">📷 Upload</button><img id="rally-logo-prev" alt="" style="display:none;max-width:110px;max-height:34px;padding:3px;border-radius:3px"><span id="rally-logo-name" style="font-size:11px;color:#888">No logo</span><button class="btn" id="rally-logo-x" type="button" style="display:none;margin-left:auto;padding:3px 8px;font-size:11px;" onclick="clearRallyLogo()">Remove</button></div></div>
       <div><label>Stage No.</label><input id="meta-number" type="text" placeholder="SS1" oninput="updateStageMeta()"></div>
       <div><label>Stage Name</label><input id="meta-name" type="text" placeholder="e.g. Harju" oninput="updateStageMeta()"></div>
       <div><label>Year</label><input id="meta-year" type="number" placeholder="2026" oninput="updateStageMeta()"></div>
@@ -686,7 +687,7 @@ function buildPoiTooltipHtml(poi){
   var img = poi.photo ? '<img src="'+poi.photo+'" style="width:100%;border-radius:5px;margin-bottom:6px;display:block;aspect-ratio:16/9;object-fit:cover;background:#111;'+photoPosCss(poi.photoPos).replace(/transform[^;]*;?/g,'')+'">' : '';
   var who = (poi.crews||[]).filter(function(c){ return c.name||c.flag||c.badge; }).map(function(c){ return '<div class="ch-meta" style="display:flex;align-items:center;gap:6px;color:#fff">'+['flag','badge'].map(function(k){ return crewImg(k,c[k]).replace('<img','<img style="height:13px"'); }).join('')+escHtml(c.name||'')+'</div>'; }).join('');
   var ic = POI_ICONS[poi.icon] || POI_ICONS.spot;
-  var vid = ytId(poi.video) ? '<div class="ch-meta" style="color:#ff4444">&#9654; Video attached</div>' : '';
+  var vid = (ytId(poi.video) ? '<div class="ch-meta" style="color:#ff4444">&#9654; Video attached</div>' : '') + (gmView(poi).src ? '<div class="ch-meta" style="color:#ffcc00">Google Maps attached</div>' : '');
   return img + '<div class="ch-title" style="color:'+ic.color+'">'+poi.title+'</div>'+who+'<div class="ch-desc">'+poi.desc+'</div><div class="ch-meta">Mark <span>'+poi.km+' km</span></div>'+vid;
 }
 
@@ -776,6 +777,7 @@ const POI_ICONS = {
   bridge:    {label:'Bridge',       color:'#02dacd', path:'<path d="M2 16c5 0 6-8 10-8s5 8 10 8"/><path d="M2 16v4M22 16v4"/>'},
   hazard:    {label:'Hazard',       color:'#ff4444', path:'<path d="M12 3.5l8.5 15h-17z"/><path d="M12 10v3.5M12 16v.5"/>'},
   spectator: {label:'Spectators',   color:'#02dacd', path:'<path d="M1.5 12S5.5 5.5 12 5.5 22.5 12 22.5 12 18.5 18.5 12 18.5 1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/>'},
+  street:    {label:'Street View',  color:'#ffcc00', path:'<circle cx="12" cy="5.4" r="2.9"/><path d="M7.8 11.4h8.4l-1 5.2h-1.4l-.6 4.9h-2.4l-.6-4.9H8.8z"/>'},
   photo:     {label:'Photo spot',   color:'#ffffff', path:'<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.4"/>'},
   junction:  {label:'Junction',     color:'#ffcc00', path:'<path d="M12 21V11"/><path d="M12 11L5 4.5M12 11l7-6.5"/>'}
 };
@@ -863,6 +865,65 @@ function ytId(url){
   if(m) return m[1];
   if(/^[A-Za-z0-9_-]{11}$/.test(s)) return s; // a bare video id
   return '';
+}
+/* Where in the video to start: t=83, t=83s, t=1m23s, start=83 or t=1:23, in seconds. */
+function ytStart(url){
+  const m=String(url==null?'':url).match(/[?&#](?:t|start|time_continue)=([0-9hms:.]+)/i); if(!m) return 0;
+  const v=m[1].toLowerCase();
+  if(v.includes(':')) return v.split(':').reduce((a,x)=>a*60+(parseInt(x,10)||0),0);
+  if(/^\d+(\.\d+)?s?$/.test(v)) return Math.floor(parseFloat(v));
+  const p=k=>{ const q=v.match(new RegExp('(\\d+)'+k)); return q?+q[1]:0; };
+  return p('h')*3600+p('m')*60+p('s');
+}
+function ytTime(s){ const h=Math.floor(s/3600), m=Math.floor(s/60)%60, x=String(s%60).padStart(2,'0'); return h?h+':'+String(m).padStart(2,'0')+':'+x:m+':'+x; }
+/* ---- Google Maps on a spot ----
+   poi.gmap: '' none, 'here' Street View at the spot looking down the road, 'map' satellite map of the spot,
+   otherwise a pasted Google Maps link or embed code. None of these need a Google key. */
+function gmBearing(a,b){ const k=Math.cos(a.lat*Math.PI/180); return (Math.atan2((b.lng-a.lng)*k,b.lat-a.lat)*180/Math.PI+360)%360; }
+function gmSpot(p){
+  if(!p.isMerged && fullTrackCoords.length>1){
+    const km=Math.min(Math.max(parseFloat(p.km)||0,0),totalTrackDist), end=km+.03>totalTrackDist, at=getLatLngAtKm(km);
+    return {lat:at.lat,lng:at.lng,h:gmBearing(end?getLatLngAtKm(km-.03):at, end?at:getLatLngAtKm(km+.03))};
+  }
+  const k=Math.cos(p.lat*Math.PI/180); let best=Infinity,h=0;
+  mergedSectors.forEach(s=>{ for(let i=0;i+1<s.coords.length;i++){
+    const a=s.coords[i],b=s.coords[i+1], x=(b.lng-a.lng)*k,y=b.lat-a.lat, u=(p.lng-a.lng)*k,v=p.lat-a.lat, l=x*x+y*y, t=l?Math.max(0,Math.min(1,(u*x+v*y)/l)):0, d=(u-x*t)*(u-x*t)+(v-y*t)*(v-y*t);
+    if(l && d<best){ best=d; h=gmBearing(a,b); } } });
+  return {lat:p.lat,lng:p.lng,h};
+}
+function gmPano(lat,lng,h,pitch,zoom){ return 'https://www.google.com/maps?layer=c&cbll='+(+lat).toFixed(6)+','+(+lng).toFixed(6)+'&cbp=11,'+Math.round(h)+',0,'+(zoom||0)+','+Math.round(pitch||0)+'&output=svembed'; }
+function gmMap(lat,lng,z,sat){ return 'https://maps.google.com/maps?q='+(+lat).toFixed(6)+','+(+lng).toFixed(6)+(sat?'&t=k':'')+'&z='+Math.max(3,Math.min(20,Math.round(z)))+'&output=embed'; }
+function gmView(p){
+  let v=String(p.gmap||'').trim(); if(!v||v==='link') return {};
+  if(v==='here'||v==='map'){ const q=gmSpot(p); return {src:v==='here'?gmPano(q.lat,q.lng,q.h):gmMap(q.lat,q.lng,17,true)}; }
+  const f=v.match(/src=["']([^"']+)/i); if(f) v=f[1].replace(/&amp;/g,'&');
+  if(/^https:\/\/www\.google\.com\/maps\/embed\?pb=[^"'<>\s]+$/.test(v)) return {src:v};
+  if(/^(https?:\/\/)?(maps\.app\.goo\.gl|goo\.gl)\//i.test(v)) return {err:'Short link: open it, then copy the long address from the top of the browser'};
+  if(!/^(https?:\/\/)?(www\.|maps\.)?google\.[a-z.]+\/maps/i.test(v)) return {err:'Not a Google Maps link'};
+  let m=v.match(/@(-?[\d.]+),(-?[\d.]+),[\d.]+a,([\d.]+)y(?:,([\d.]+)h)?(?:,([\d.]+)t)?/);
+  if(m) return {src:gmPano(m[1],m[2],+m[4]||0,m[5]?90-m[5]:0,Math.max(0,Math.min(3,Math.log2(90/(+m[3]||90)))).toFixed(1))};
+  m=v.match(/@(-?[\d.]+),(-?[\d.]+),([\d.]+)(z|m)/);
+  const pin=v.match(/!3d(-?[\d.]+)!4d(-?[\d.]+)/)||v.match(/[?&](?:q|query|ll)=(-?[\d.]+)(?:,|%2C)(-?[\d.]+)/i);
+  if(m||pin){ const c=pin||m, z=!m?16:m[4]==='z'?+m[3]:Math.log2(156543*Math.cos(c[1]*Math.PI/180)*900/m[3]); return {src:gmMap(c[1],c[2],z,!!m&&m[4]==='m')}; }
+  return {err:'No position in this link: zoom in on the place, then copy the address again'};
+}
+function gmFieldHtml(poi){
+  const v=poi.gmap||'', k=!v?'':v==='here'||v==='map'?v:'link', o=(a,t)=>'<option value="'+a+'"'+(a===k?' selected':'')+'>'+t+'</option>', id=poi.id;
+  return '<label style="font-size:10px;color:#888;display:block;margin:8px 0 4px;">Google Maps (optional)</label>'
+    +'<div style="display:flex;gap:6px;align-items:center;"><select id="gm-kind-'+id+'" class="btn" style="flex:1;min-width:0;background:#222;border-color:#555;outline:none;font-family:\'WRC Clean Roman\',sans-serif;">'+o('','None')+o('here','Street View at this km')+o('map','Satellite map at this km')+o('link','Pasted Google Maps link')+'</select>'
+    +'<button class="btn" id="gm-see-'+id+'" style="padding:3px 8px;font-size:11px;">Preview</button></div>'
+    +'<input type="text" id="gm-link-'+id+'" placeholder="Paste the Google Maps address or embed code" value="'+(k==='link'&&v!=='link'?escHtml(v):'')+'" style="margin-top:6px">'
+    +'<div id="gm-msg-'+id+'" style="font-size:10px;color:#ff6b6b;margin-top:4px"></div><div id="gm-box-'+id+'"></div>';
+}
+function mountGm(poi){
+  const g=n=>document.getElementById('gm-'+n+'-'+poi.id), kind=g('kind'), link=g('link'), box=g('box'); if(!kind) return;
+  const show=()=>{ const r=gmView(poi); link.style.display=kind.value==='link'?'':'none'; g('msg').textContent=r.err||''; g('see').style.display=r.src?'':'none';
+    const f=box.firstChild; if(!r.src) box.innerHTML=''; else if(f && f.src!==r.src) f.src=r.src; g('see').textContent=box.firstChild?'Hide':'Preview'; };
+  kind.addEventListener('change',()=>{ pushUndo(); poi.gmap=kind.value==='link'?(link.value.trim()||'link'):kind.value; show(); markDirty(); });
+  link.addEventListener('input',()=>{ poi.gmap=link.value.trim()||'link'; show(); });
+  g('see').addEventListener('click',()=>{ const r=gmView(poi); if(box.firstChild) box.innerHTML=''; else if(r.src){ const f=document.createElement('iframe'); f.src=r.src; f.allowFullscreen=true; f.style.cssText='display:block;width:100%;height:210px;border:0;border-radius:4px;margin-top:6px;background:#000'; box.appendChild(f); } show(); });
+  document.getElementById('poi-km-'+poi.id).addEventListener('change',show);
+  show();
 }
 /* Small preview chip for the sidebar cards, so you can see the link resolved. */
 function ytChipHtml(url){
@@ -1041,9 +1102,9 @@ function renderUI(){
       + '</div><div id="pframe-sec-'+sec.id+'"></div>'
       + '<label style="font-size:10px;color:#888;display:block;margin:8px 0 4px;">YouTube video (optional)</label>'
       + '<input type="text" id="vid-sec-'+sec.id+'" placeholder="https://youtu.be/..." value="'+escHtml(sec.video||'')+'">'
-      + '<div id="vidchip-sec-'+sec.id+'" style="display:flex;align-items:center;min-height:18px;">'+ytChipHtml(sec.video)+'</div>';
+      + '<div style="display:flex;align-items:center;margin-top:5px"><div id="vidchip-sec-'+sec.id+'" style="display:flex;align-items:center;min-height:18px;margin-right:6px;">'+ytChipHtml(sec.video)+'</div>'+ytStartHtml('sec-'+sec.id)+'</div>';
     list.appendChild(card);
-    mountPhotoFrame('pframe-sec-'+sec.id, sec);
+    mountPhotoFrame('pframe-sec-'+sec.id, sec); mountYtStart('sec-'+sec.id, sec);
     document.getElementById(`vid-sec-${sec.id}`).addEventListener('input', e=>{
       sec.video=e.target.value;
       document.getElementById(`vidchip-sec-${sec.id}`).innerHTML=ytChipHtml(sec.video);
@@ -1137,10 +1198,11 @@ function renderUI(){
       + '</div><div id="pframe-poi-'+poi.id+'"></div>'
       + '<label style="font-size:10px;color:#888;display:block;margin:8px 0 4px;">YouTube video (optional)</label>'
       + '<input type="text" id="vid-poi-'+poi.id+'" placeholder="https://youtu.be/..." value="'+escHtml(poi.video||'')+'">'
-      + '<div id="vidchip-poi-'+poi.id+'" style="display:flex;align-items:center;min-height:18px;">'+ytChipHtml(poi.video)+'</div>';
+      + '<div style="display:flex;align-items:center;margin-top:5px"><div id="vidchip-poi-'+poi.id+'" style="display:flex;align-items:center;min-height:18px;margin-right:6px;">'+ytChipHtml(poi.video)+'</div>'+ytStartHtml('poi-'+poi.id)+'</div>'
+      + gmFieldHtml(poi);
     poiList.appendChild(c);
     const tip=()=>{ if(poiLayers[poi.id]) poiLayers[poi.id].setTooltipContent(buildPoiTooltipHtml(poi)); };
-    mountPhotoFrame('pframe-poi-'+poi.id, poi, tip);
+    mountPhotoFrame('pframe-poi-'+poi.id, poi, tip); mountYtStart('poi-'+poi.id, poi); mountGm(poi);
     mountCrews('crews-poi-'+poi.id, poi, tip);
     document.getElementById(`vid-poi-${poi.id}`).addEventListener('input', e=>{
       poi.video=e.target.value;
@@ -1151,6 +1213,7 @@ function renderUI(){
     document.getElementById(`poi-title-${poi.id}`).addEventListener('input', e=>{ poi.title=e.target.value; if(poiLayers[poi.id]) poiLayers[poi.id].setTooltipContent(buildPoiTooltipHtml(poi)); });
     document.getElementById(`poi-icon-${poi.id}`).addEventListener('change', e=>{
       poi.icon=e.target.value;
+      if(poi.icon==='street' && !poi.gmap){ const g=document.getElementById('gm-kind-'+poi.id); g.value='here'; g.dispatchEvent(new Event('change')); if(poi.title==='New spot'){ poi.title=document.getElementById('poi-title-'+poi.id).value='On the road'; } }
       document.getElementById(`poi-icon-preview-${poi.id}`).innerHTML=poiPinHtml(poi.icon);
       if(poiLayers[poi.id]){ poiLayers[poi.id].setIcon(poiDivIcon(poi.icon)); poiLayers[poi.id].setTooltipContent(buildPoiTooltipHtml(poi)); }
     });
@@ -1283,6 +1346,54 @@ document.getElementById('logo-input').addEventListener('change', function(e){
   };
   reader.readAsDataURL(file);
 });
+/* The start time lives in the link itself, so it is kept wherever the link is. */
+function ytWithStart(url, text){
+  const id=ytId(url); if(!id) return url;
+  const n=ytStart('?t='+String(text||'').trim());
+  let s=String(url).trim(); if(s===id) s='https://youtu.be/'+id;
+  s=s.replace(/#.*$/,'').replace(/([?&])(?:t|start|time_continue)=[^&#]*/gi,'$1').replace(/&{2,}/g,'&').replace('?&','?').replace(/[?&]$/,'');
+  return n ? s+(s.includes('?')?'&':'?')+'t='+n+'s' : s;
+}
+function ytStartHtml(key){ return '<label for="vidt-'+key+'" style="margin-left:auto;font-size:10px;color:#888;white-space:nowrap">Start at</label><input type="text" id="vidt-'+key+'" placeholder="0:00" title="Where the video starts, as minutes:seconds. A link copied with its time fills this in." style="flex:0 0 58px;width:58px;margin:0 0 0 6px;text-align:center">'; }
+function mountYtStart(key, item){
+  const url=document.getElementById('vid-'+key), at=document.getElementById('vidt-'+key); if(!url||!at) return;
+  const show=()=>{ const n=ytStart(url.value); at.value=n&&ytId(url.value)?ytTime(n):''; at.disabled=!ytId(url.value); };
+  url.addEventListener('input',show); show();
+  at.addEventListener('change',()=>{ item.video=url.value=ytWithStart(url.value,at.value); show(); markDirty(); });
+}
+/* ---- Rally logo, shown in the info panel of the exported map ---- */
+let rallyLogo=null;                  // {src,w,h,tone}; tone says whether the artwork is all dark or all light
+function showRallyLogo(){
+  const im=document.getElementById('rally-logo-prev'), rm=document.getElementById('rally-logo-x'); if(!im) return;
+  im.style.display=rm.style.display=rallyLogo?'':'none'; if(rallyLogo){ im.src=rallyLogo.src; im.style.background=rallyLogo.tone==='dark'?'#e4e4e7':'#111'; }
+  document.getElementById('rally-logo-name').textContent=rallyLogo?'':'No logo';
+}
+function clearRallyLogo(){ if(fullTrackCoords.length) pushUndo(); rallyLogo=null; showRallyLogo(); markDirty(); }
+async function readRallyLogo(file){
+  const src=await new Promise((ok,no)=>{ const f=new FileReader(); f.onload=()=>ok(String(f.result)); f.onerror=no; f.readAsDataURL(file); });
+  const img=new Image(); await new Promise((ok,no)=>{ img.onload=ok; img.onerror=no; img.src=src; });
+  const svg=/^data:image\/svg/.test(src), iw=img.naturalWidth||300, ih=img.naturalHeight||150, k=svg?900/Math.max(iw,ih):Math.min(1,900/Math.max(iw,ih));
+  const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(iw*k)); c.height=Math.max(1,Math.round(ih*k));
+  const g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(img,0,0,c.width,c.height);
+  // the empty margin press files come with is cut off, whether see-through or white
+  const w=c.width, h=c.height, d=g.getImageData(0,0,w,h).data, white=[0,w-1,(h-1)*w,h*w-1].every(i=>d[i*4+3]>250&&Math.min(d[i*4],d[i*4+1],d[i*4+2])>245);
+  let x0=w,y0=h,x1=-1,y1=-1,n=0,lum=0,sat=0;
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const i=(y*w+x)*4; if(d[i+3]<16) continue; const mx=Math.max(d[i],d[i+1],d[i+2]), mn=Math.min(d[i],d[i+1],d[i+2]); if(white&&mn>245) continue;
+    if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; n++; lum+=.299*d[i]+.587*d[i+1]+.114*d[i+2]; sat+=mx?(mx-mn)/mx:0; }
+  if(!n){ x0=y0=0; x1=w-1; y1=h-1; }
+  const cw=x1-x0+1, ch=y1-y0+1, z=Math.min(1,320/cw,180/ch), o=document.createElement('canvas'); o.width=Math.max(1,Math.round(cw*z)); o.height=Math.max(1,Math.round(ch*z));
+  const q=o.getContext('2d'); q.imageSmoothingQuality='high'; q.drawImage(c,x0,y0,cw,ch,0,0,o.width,o.height);
+  return {src:o.toDataURL('image/png'),w:o.width,h:o.height,tone:white||!n?'':lum/n<70?'dark':lum/n>200&&sat/n<.15?'light':''};
+}
+document.getElementById('rally-logo-input').addEventListener('change', async e=>{
+  const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  try{ const l=await readRallyLogo(f); if(fullTrackCoords.length) pushUndo(); rallyLogo=l; showRallyLogo(); markDirty(); }catch(_){ showError('Could not read that image.'); }
+});
+function rallyLogoHtml(){
+  if(!rallyLogo) return '';
+  const k=Math.min(104/rallyLogo.w,58/rallyLogo.h), a=rallyLogo.src.replace(/"/g,'');
+  return '<span class="si-logo'+(rallyLogo.tone?' '+rallyLogo.tone:'')+'"><img src="'+escHtml(a)+'" alt="Rally logo" style="--w:'+Math.round(rallyLogo.w*k)+';--h:'+Math.round(rallyLogo.h*k)+'"></span>';
+}
 document.addEventListener('DOMContentLoaded', updateLogoBtn);
 
 /* ---- Save / Load / Merge ---- */
@@ -1319,6 +1430,7 @@ document.getElementById('merge-input').addEventListener('change', async function
         const mSects = inflateSectors(JSON.parse(sMatch[1]));
         const mPois = JSON.parse(pMatch[1]);
         const metaMatch = embedVar(textData,'stageMeta');
+        if(!rallyLogo){ const rl=embedVar(textData,'rallyLogo'); if(rl){ rallyLogo=JSON.parse(rl[1]); showRallyLogo(); } }
         const importedMeta = metaMatch ? JSON.parse(metaMatch[1]) : {};
         const importedLabel = [importedMeta.number, importedMeta.name].filter(Boolean).join(' · ') || file.name.replace(/\.html$/i,'');
         mSects.forEach(sec => { sec.stageMeta = sec.stageMeta || importedMeta; sec.stageLabel = sec.stageLabel || importedLabel; });
@@ -1390,6 +1502,7 @@ document.getElementById('file-input').addEventListener('change', function(e){
         const importedLabel = [importedMeta.number, importedMeta.name].filter(Boolean).join(' · ') || file.name.replace(/\.html$/i,'');
         mSects.forEach(sec => { sec.stageMeta = sec.stageMeta || importedMeta; sec.stageLabel = sec.stageLabel || importedLabel; });
         if(importedMeta && Object.keys(importedMeta).length) { stageMeta={...stageMeta,...importedMeta}; fillStageMeta(); }
+        const rlMatch = embedVar(text,'rallyLogo'); rallyLogo = rlMatch ? JSON.parse(rlMatch[1]) : null; showRallyLogo();
         const lMatch = embedVar(text,'links');
         if(lMatch){ try{ linksData=JSON.parse(lMatch[1]).map((l,i)=>({id:i,label:l.label||'',url:l.url||'',icon:l.icon||'link'})); linkIdCounter=linksData.length; }catch(_){} }
         setFullscreenBtnOption(/id="fs-btn"/.test(text)); // keep the exported map's fullscreen setting on re-import
@@ -1473,7 +1586,7 @@ document.getElementById('file-input').addEventListener('change', function(e){
 
         poisData = mainPois.map((p, i) => ({
             id: i, km: p.km, title: p.title || 'Spot', desc: p.desc || '',
-            photo: p.photo || '', lat: p.lat, lng: p.lng, icon: p.icon || 'spot', video: p.video || '', photoPos: p.photoPos, crews: p.crews
+            photo: p.photo || '', lat: p.lat, lng: p.lng, icon: p.icon || 'spot', video: p.video || '', gmap: p.gmap || '', photoPos: p.photoPos, crews: p.crews
         }));
         poiIdCounter = poisData.length;
         mergedSectors = restSects; mergedPois = restPois;
@@ -1499,7 +1612,7 @@ document.getElementById('file-input').addEventListener('change', function(e){
 /* ---- A map as one object: the project file, My Maps and loading all use it ---- */
 function projectObject(){
   updateStageMeta();
-  return { fullTrackCoords, splitIndices, sectorsData, poisData, totalTrackDist, cumulativeDistances, mergedSectors, mergedPois, stageMeta, linksData, logoData, logoWhitened, analyticsCode, mainStagePos, showFullscreen: wantsFullscreenBtn() };
+  return { fullTrackCoords, splitIndices, sectorsData, poisData, totalTrackDist, cumulativeDistances, mergedSectors, mergedPois, stageMeta, linksData, logoData, logoWhitened, rallyLogo, analyticsCode, mainStagePos, showFullscreen: wantsFullscreenBtn() };
 }
 function applyProjectData(p){
   fullTrackCoords=p.fullTrackCoords||[]; splitIndices=p.splitIndices||[]; sectorsData=p.sectorsData||[]; poisData=p.poisData||[];
@@ -1511,6 +1624,7 @@ function applyProjectData(p){
   linksData=p.linksData||[]; linkIdCounter=linksData.reduce((m,l)=>Math.max(m,(l.id||0)+1),0);
   mainStagePos=p.mainStagePos||0;
   logoData=p.logoData||''; logoWhitened=!!p.logoWhitened; updateLogoBtn();
+  rallyLogo=p.rallyLogo||null; showRallyLogo();
   setAnalyticsCode(p.analyticsCode===undefined?defaultGc():p.analyticsCode);
   setFullscreenBtnOption(p.showFullscreen!==false);
   const fn=document.getElementById('export-filename'); if(fn) fn.placeholder=suggestFilename();
@@ -1577,9 +1691,9 @@ const undoStack=[], redoStack=[];
 function snapState(){
   const s={ track:fullTrackCoords, cum:cumulativeDistances, total:totalTrackDist, splits:[...splitIndices],
     sectors:sectorsData.map(x=>({...x})), pois:poisData.map(x=>({...x})), links:linksData.map(x=>({...x})),
-    mSec:[...mergedSectors], mPoi:[...mergedPois], pos:mainStagePos, poiId:poiIdCounter, linkId:linkIdCounter, meta:{...stageMeta} };
+    mSec:[...mergedSectors], mPoi:[...mergedPois], pos:mainStagePos, poiId:poiIdCounter, linkId:linkIdCounter, meta:{...stageMeta}, rlogo:rallyLogo };
   s.sig=JSON.stringify([s.splits, s.sectors.map(x=>[x.name,x.desc,x.color,x.video,(x.photo||'').length,x.photoPos]),
-    s.pois.map(x=>[x.id,x.km,x.title,x.desc,x.icon,x.video,(x.photo||'').length,x.photoPos,x.crews]), s.links, s.mSec.length, s.mPoi.length, s.pos, s.meta,
+    s.pois.map(x=>[x.id,x.km,x.title,x.desc,x.icon,x.video,x.gmap,(x.photo||'').length,x.photoPos,x.crews]), s.links, s.mSec.length, s.mPoi.length, s.pos, s.meta, s.rlogo?s.rlogo.src.length+s.rlogo.src.slice(-40):'',
     s.track.length ? s.track[0].lat+','+s.track[0].lng : '']);
   return s;
 }
@@ -1602,6 +1716,7 @@ function undo(redo){
   sectorsData=s.sectors.map(x=>({...x})); poisData=s.pois.map(x=>({...x})); linksData=s.links.map(x=>({...x}));
   mergedSectors=[...s.mSec]; mergedPois=[...s.mPoi]; mainStagePos=s.pos; poiIdCounter=s.poiId; linkIdCounter=s.linkId;
   if(s.meta){ stageMeta={...s.meta}; fillStageMeta(); }
+  rallyLogo=s.rlogo||null; showRallyLogo();
   selectedSectorId=null; renderUI(); updateUndoBtns();
 }
 function isTyping(){ const a=document.activeElement; return !!a && (a.tagName==='TEXTAREA' || a.tagName==='SELECT' || (a.tagName==='INPUT' && !/^(checkbox|color|file|button)$/.test(a.type))); }
@@ -1814,6 +1929,7 @@ async function buildEmbed(){
     const pt=getLatLngAtKm(parseFloat(p.km)||0); 
     return {...p, lat:Math.round(pt.lat*100000)/100000, lng:Math.round(pt.lng*100000)/100000, isMerged:false}; 
   }).concat(mergedPois.map(p => ({...p, isMerged:true})));
+  optPois.forEach(p=>{ const g=gmView(p).src; if(g) p.gview=g; else delete p.gview; });
   await shrinkPhotosIn(optPois, photoTier);
   optPois.forEach(p=>{ if(p.crews){ p.crews=p.crews.filter(c=>c.name||c.flag||c.badge||c.no); if(!p.crews.length) delete p.crews; } });
   return `<!DOCTYPE html><html><head>
@@ -2098,6 +2214,7 @@ ${hasVideo ? `<link rel="preconnect" href="https://www.youtube.com"><link rel="p
   body.w4 #stage-info .facts { gap:4px; padding-bottom:2px; }
   body.w4 #stage-info .fact { background:var(--blk); box-shadow:var(--edgeb); color:#fff; border-radius:0; padding:5px 9px; } body.w4 #stage-info .fact.surface { background:var(--w4o); box-shadow:inset 0 1.5px 0 rgba(255,255,255,.4),0 2px 0 rgba(0,0,0,.42); color:#fff; }
   body.w4 #poi-legend { background:var(--w4s); border:0; border-radius:12px; box-shadow:0 5px 20px rgba(0,0,0,.65); }
+  body.w4 #poi-legend.collapsed { background:var(--cell); border-radius:0; box-shadow:var(--edge),0 4px 12px rgba(0,0,0,.6); }
   body.w4 #poi-legend .lg-toggle { color:#2a2a2d; } body.w4 #poi-legend .lg-toggle:hover { color:#000; }
   body.w4 #poi-legend .lg-body { padding:0 7px 8px; }
   body.w4 #poi-legend .lg-row { align-items:stretch; gap:0; min-height:25px; padding:0; margin-bottom:5px; border-radius:0; background:var(--cell); box-shadow:var(--edge); color:#1b1b1e; font-family:'WRC Clean Bold',sans-serif; }
@@ -2129,7 +2246,14 @@ ${hasVideo ? `<link rel="preconnect" href="https://www.youtube.com"><link rel="p
   body.w4 .pc-m { display:flex; align-items:center; justify-content:space-between; min-height:26px; padding-left:9px; background:var(--cell); box-shadow:var(--edge); color:#1b1b1e; font:11.5px 'WRC Clean Bold',sans-serif; }
   body.w4 .pc-m span { align-self:stretch; display:flex; align-items:center; padding:0 10px; background:var(--blk); box-shadow:-4px 0 0 #bfbfc2,inset 0 1.5px 0 rgba(255,255,255,.2),0 2px 0 rgba(0,0,0,.42); font-weight:400; }
   body.w4 .pc-box .mp-watch { width:100%; justify-content:center; min-height:26px; margin-top:6px; border-radius:0; background:var(--w4o); box-shadow:inset 0 1.5px 0 rgba(255,255,255,.4),0 2px 0 rgba(0,0,0,.42); }
-  @media(max-width:600px){ body.w4 #stage-info .fact { padding:4px 7px; } body.w4 #stage-switcher { gap:4px; padding-bottom:7px; } body.w4 .map-style-switcher { padding:4px 4px 6px; } body.w4 #poi-legend .lg-row { min-height:23px; } body.w4 #stage-info { padding-top:13px; background-size:100% 5px,auto; } body.w4 .pc-t { font-size:12px; } body.w4 .pc-box { width:min(60vw,220px); } body.w4 .pc-in { padding:12px 9px 11px; } body.w4 .pc-r { font-size:10.5px; min-height:23px; gap:3px; } body.w4 .pc-r > b { flex-basis:20px; } body.w4 .pc-r > i { flex-basis:29px; } body.w4 .pc-r > span { padding:3px 6px; } body.w4 .pc-m { font-size:10px; min-height:23px; } body.w4 .pc-box .mp-watch { min-height:23px; } }
+  @media(max-width:600px){ body.w4 #stage-info .fact { padding:4px 7px; } body.w4 #stage-switcher { gap:4px; padding-bottom:7px; } body.w4 .map-style-switcher { padding:0; background:none; border-radius:0; box-shadow:none; } body.w4 .map-style-switcher .ms-list { padding:0 0 2px; margin-top:6px; gap:5px; border-radius:0; box-shadow:none; } body.w4 .ms-toggle { min-height:25px; padding:4px 9px; gap:6px; box-shadow:var(--edge),0 4px 12px rgba(0,0,0,.6); } body.w4 #poi-legend .lg-row { min-height:23px; } body.w4 #stage-info { padding-top:13px; background-size:100% 5px,auto; } body.w4 .pc-t { font-size:12px; } body.w4 .pc-box { width:min(60vw,220px); } body.w4 .pc-in { padding:12px 9px 11px; } body.w4 .pc-r { font-size:10.5px; min-height:23px; gap:3px; } body.w4 .pc-r > b { flex-basis:20px; } body.w4 .pc-r > i { flex-basis:29px; } body.w4 .pc-r > span { padding:3px 6px; } body.w4 .pc-m { font-size:10px; min-height:23px; } body.w4 .pc-box .mp-watch { min-height:23px; } }
+  /* Rally logo beside the title */
+  #stage-info.has-logo { display:flex; align-items:center; gap:13px; max-width:460px; } #stage-info.has-logo .si-tx { min-width:0; }
+  #stage-info .si-logo { flex:0 0 auto; display:flex; padding-right:13px; border-right:1px solid rgba(255,255,255,.2); } body.w4 #stage-info .si-logo { border-right-color:rgba(0,0,0,.2); }
+  #stage-info .si-logo img { display:block; width:calc(var(--w)*1px); height:calc(var(--h)*1px); }
+  #stage-info .si-logo.dark img { background:#e4e4e7; padding:5px; box-sizing:content-box; } body.w4 #stage-info .si-logo.dark img { background:none; padding:0; }
+  body.w4 #stage-info .si-logo.light img { background:var(--blk); box-shadow:var(--edgeb); padding:6px; box-sizing:content-box; }
+  @media(max-width:600px){ #stage-info.has-logo { gap:8px; max-width:min(72vw,290px); } #stage-info .si-logo { padding-right:8px; } #stage-info .si-logo img { width:calc(var(--w)*.56px); height:calc(var(--h)*.56px); } }
   #stage-links { position:absolute; bottom:16px; left:16px; z-index:1000; display:flex; flex-wrap:wrap; gap:5px; max-width:min(60vw,420px); }
   #stage-links .slink { display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 11px; border-radius:15px; background:linear-gradient(var(--lg),var(--lg)),rgba(10,10,10,.88); border:1px solid var(--lb); color:var(--lc); text-decoration:none; font-family:'WRC Clean Bold',sans-serif; font-size:11px; letter-spacing:.3px; box-shadow:0 2px 8px rgba(0,0,0,.5); transition:color .2s ease,border-color .2s ease,background .2s ease,transform .2s ease,box-shadow .2s ease; }
   #stage-links .slink.icon-only { width:30px; padding:0; justify-content:center; }
@@ -2199,11 +2323,11 @@ ${hasVideo ? `<link rel="preconnect" href="https://www.youtube.com"><link rel="p
     <feColorMatrix type="matrix" values="0.237 0.467 0.087 0 -0.007  0.245 0.481 0.090 0 0.018  0.273 0.536 0.100 0 0.109  0 0 0 1 0"/>
   </filter>
 </svg>
-<div id="stage-info">
+<div id="stage-info"${rallyLogo?' class="has-logo"':''}>${rallyLogoHtml()}<div class="si-tx">
   <div class="event">${escHtml(eventLine || 'Powerslide WRC Statistics Database')}</div>
   <div class="title">${escHtml(stageHeading)}</div>
   <div class="facts"><span class="fact">${escHtml(exportMeta.distance)} km</span>${isOverview ? `<span class="fact surface">${exportedStageStarts.length} stages</span>` : `<span class="fact surface">${escHtml(exportMeta.surface)}</span>`}</div>
-</div>
+</div></div>
 ${linksHtml ? `<div id="stage-links">${linksHtml}</div>` : ''}
 <div id="stage-switcher"></div>
 <div id="mini-player">
@@ -2269,7 +2393,7 @@ const mapTileStyles = {
   plain: L.tileLayer(OSM_TILES,{attribution:'&copy; OpenStreetMap contributors',maxZoom:19})
 };
 let currentMapStyle = '${currentMapStyle}';
-const isW4=function(){ return currentMapStyle==='wrc4'; };
+${rallyLogo?'const rallyLogo='+jsonForScript(rallyLogo)+';\n':''}const isW4=function(){ return currentMapStyle==='wrc4'; };
 mapTileStyles[currentMapStyle].addTo(map);
 // the active pill is baked in at export time; re-sync it so a rebuilt copy of this
 // page (see PAGE_SRC) highlights whichever basemap it actually opened with
@@ -2572,7 +2696,7 @@ window.openCallout=function(key, at, d, opts){
     +(d.photo?'<div class="pc-ph"></div>':'')
     +'<div class="pc-in"><div class="pc-t" style="color:'+d.color+'">'+d.title+'</div>'
     +crews+(d.desc?'<div class="pc-d">'+d.desc+'</div>':'')
-    +'<div class="pc-m">'+d.metaHtml+'</div>'+(vid?watchBtnHtml(vid,d.videoTitle||d.title):'')+'</div></div>';
+    +'<div class="pc-m">'+d.metaHtml+'</div>'+(vid?watchBtnHtml(vid,d.videoTitle||d.title,ytStart(d.video)):'')+(vid&&d.gview?' ':'')+lookBtnHtml(d.gview,d.title)+'</div></div>';
   box.querySelector('.pc-x').addEventListener('click',function(e){ e.stopPropagation(); closeCallout(); });
   if(d.photo){
     const img=pcPhoto(d.photo), p=d.photoPos||{}, x=p.x==null?50:p.x, y=p.y==null?50:p.y;
@@ -2666,29 +2790,57 @@ function ytId(url){
   if(/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
   return '';
 }
-function escAttr(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-function watchBtnHtml(id, title){
-  return '<button class="mp-watch" data-yt="'+id+'" data-t="'+escAttr(title)+'" onclick="openMiniPlayer(this.getAttribute(\\'data-yt\\'),this.getAttribute(\\'data-t\\'))">&#9654; Watch video</button>';
+/* Where in the video to start: t=83, t=83s, t=1m23s, start=83 or t=1:23, in seconds. */
+function ytStart(url){
+  const m=String(url==null?'':url).match(/[?&#](?:t|start|time_continue)=([0-9hms:.]+)/i); if(!m) return 0;
+  const v=m[1].toLowerCase();
+  if(v.includes(':')) return v.split(':').reduce((a,x)=>a*60+(parseInt(x,10)||0),0);
+  if(/^\\d+(\\.\\d+)?s?$/.test(v)) return Math.floor(parseFloat(v));
+  const p=k=>{ const q=v.match(new RegExp('(\\\\d+)'+k)); return q?+q[1]:0; };
+  return p('h')*3600+p('m')*60+p('s');
 }
+function ytTime(s){ const h=Math.floor(s/3600), m=Math.floor(s/60)%60, x=String(s%60).padStart(2,'0'); return h?h+':'+String(m).padStart(2,'0')+':'+x:m+':'+x; }
+function escAttr(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function watchBtnHtml(id, title, at){
+  return '<button class="mp-watch" data-yt="'+id+'" data-t="'+escAttr(title)+'" data-s="'+(at||0)+'" onclick="openMiniPlayer(this.getAttribute(\\'data-yt\\'),this.getAttribute(\\'data-t\\'),+this.getAttribute(\\'data-s\\'))">&#9654; Watch '+(at?'from '+ytTime(at):'video')+'</button>';
+}
+/* ---- Google Maps on a spot: loaded only when asked for ---- */
+function lookBtnHtml(src, title){
+  if(!src || !/^https:\\/\\/(www|maps)\\.google\\.com\\/maps/.test(src)) return '';
+  return '<button class="mp-watch" data-g="'+escAttr(src)+'" data-t="'+escAttr(title)+'" onclick="openLook(this.dataset.g,this.dataset.t)">&#9673; '+(isPano(src)?'Street View':'Google Maps')+'</button>';
+}
+function isPano(src){ return /svembed|!6m\\d/.test(src); }
+window.openLook=function(src, title){
+  const p=document.getElementById('mini-player'), a=document.getElementById('mp-open'), c=src.match(/cbll=([^&]+)&cbp=11,([^,]+)/), q=src.match(/[?&]q=([^&]+)/);
+  document.getElementById('mp-title').textContent=title||'Google Maps';
+  a.href=c?'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+c[1]+'&heading='+c[2]:q?'https://www.google.com/maps/search/?api=1&query='+q[1]:src;
+  a.title='Open in Google Maps'; a.firstChild.textContent='Maps';
+  const f=document.createElement('iframe'); f.src=src; f.allowFullscreen=true; f.title='Google Maps';
+  const body=document.getElementById('mp-body'); body.innerHTML=''; body.appendChild(f);
+  closeCallout();   // or its panel sits on top of the view
+  if(window.innerWidth<=600){ const q=document.getElementById('stage-info').getBoundingClientRect(); if(!p.style.left) p.style.top=(q.bottom-map.getContainer().getBoundingClientRect().top+8)+'px'; }
+  p.classList.add('open','lg');
+};
 /* YouTube refuses to start inside a page with an opaque origin, which is what you get
    when the file is opened straight from disk (file://). Fall back to a click-through
    there; embed normally once the page is served over http(s). */
 const YT_CAN_EMBED = (location.protocol==='http:' || location.protocol==='https:');
-window.openMiniPlayer=function(id, title){
+window.openMiniPlayer=function(id, title, at){
   if(!id) return;
   const p=document.getElementById('mini-player');
-  const watch='https://www.youtube.com/watch?v='+id;
+  const watch='https://www.youtube.com/watch?v='+id+(at?'&t='+at+'s':'');
   document.getElementById('mp-title').textContent=title||'Video';
-  document.getElementById('mp-open').href=watch;
+  const o=document.getElementById('mp-open'); o.href=watch; o.title='Open on YouTube'; o.firstChild.textContent='YT';
   const body=document.getElementById('mp-body');
   if(YT_CAN_EMBED){
-    body.innerHTML='<iframe src="https://www.youtube.com/embed/'+id+'?autoplay=1&amp;rel=0&amp;playsinline=1&amp;controls=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Video"><\\/iframe>';
+    body.innerHTML='<iframe src="https://www.youtube.com/embed/'+id+'?autoplay=1&amp;rel=0&amp;playsinline=1&amp;controls=0'+(at?'&amp;start='+at:'')+'" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Video"><\\/iframe>';
   } else {
     body.innerHTML='<a class="mp-fallback" href="'+watch+'" target="_blank" rel="noopener noreferrer">'
       +'<img src="https://i.ytimg.com/vi/'+id+'/mqdefault.jpg" alt="" onerror="this.style.display=\\'none\\'">'
       +'<span class="mp-fplay"></span>'
       +'<span class="mp-fnote">Opens on YouTube &mdash; in-page playback works once this map is online</span></a>';
   }
+  if(window.innerWidth<=600){ closeCallout(); const q=document.getElementById('stage-info').getBoundingClientRect(); if(!p.style.left) p.style.top=(q.bottom-map.getContainer().getBoundingClientRect().top+8)+'px'; }
   p.classList.add('open');
 };
 window.closeMiniPlayer=function(){
@@ -2884,7 +3036,7 @@ pois.forEach((poi,pi)=>{
   const mk=L.marker(pt,{icon:poiDivIcon(poi.icon,poi.isMerged),zIndexOffset:poi.isMerged?650:700}).addTo(map); window.poiMarkers.push(mk);
   const pic=POI_ICONS[poi.icon]||POI_ICONS.spot;
   const poiData={ color:pic.color, title:poi.title, desc:poi.desc,
-    metaHtml:'Mark <span>'+poi.km+' km</span>', photo:poi.photo, photoPos:poi.photoPos, video:poi.video, videoTitle:poi.title, crews:poi.crews };
+    metaHtml:'Mark <span>'+poi.km+' km</span>', photo:poi.photo, photoPos:poi.photoPos, video:poi.video, videoTitle:poi.title, gview:poi.gview, crews:poi.crews };
   window.poiData[pi]=poiData;
   const poiPin=()=>{ const el=mk.getElement(); return el?el.querySelector('.poi-pin'):null; };
   if(!isTouch){
@@ -3149,7 +3301,7 @@ map.on('dragstart zoomstart', function(){ if(traceLayers) traceClear(); });   //
    stage lands in the part of the frame you can still see.
    Wide screens push the left column out of the way sideways; on a phone the card is too
    wide a share of the screen for that, so its side becomes the top instead. */
-function chromePadding(){
+function chromePadding(b){
   const c=map.getContainer().getBoundingClientRect();
   const size=map.getSize();
   const pad={left:16,top:16,right:16,bottom:16};
@@ -3170,17 +3322,14 @@ function chromePadding(){
   /* The title card and the key share the top-left corner, and a stage can go beside them or
      below them. Which one costs less of the frame depends on the window, so measure both
      and take the smaller bite - beside them on a wide screen, below them on a phone. */
-  let colRight=0, colBottom=0;
+  let colRight=0, colBottom=0; const col=[];
   [document.getElementById('stage-info'),document.getElementById('poi-legend')].forEach(function(el){
     const r=rect(el);
     if(!r) return;
     colRight=Math.max(colRight, r.right - c.left + 12);
     colBottom=Math.max(colBottom, r.bottom - c.top + 12);
+    col.push({x:r.right-c.left+12,y:r.bottom-c.top+12});
   });
-  if(colRight){
-    if(colRight/size.x <= colBottom/size.y) pad.left=Math.max(pad.left,colRight);
-    else pad.top=Math.max(pad.top,colBottom);
-  }
   clear(document.querySelector('.leaflet-top.leaflet-left'),['left']);   // zoom, compass and scale
   clear(document.querySelector('.map-style-switcher'),['top']);
   clear(document.getElementById('stage-switcher'),['bottom']);
@@ -3189,12 +3338,20 @@ function chromePadding(){
   clear(document.querySelector('.leaflet-bottom.leaflet-left'),['bottom']);   // the scale bar
   // a panel taller than the map would otherwise pad the route out of existence
   const capX=size.x*0.42, capY=size.y*0.42;
+  if(colRight){
+    const ways=colRight/size.x<=colBottom/size.y?[[colRight,0],[0,colBottom]]:[[0,colBottom],[colRight,0]];
+    if(col.length>1) ways[size.x>600?'unshift':'push']([col[1].x,col[0].y]);
+    const zoomFor=function(w){ return map.getBoundsZoom(b,false,L.point(Math.min(Math.max(pad.left,w[0]),capX)+Math.min(pad.right,capX),Math.min(Math.max(pad.top,w[1]),capY)+Math.min(pad.bottom,capY))); };
+    let way=ways[0];
+    if(b){ let best=zoomFor(way); ways.slice(1).forEach(function(w){ const z=zoomFor(w); if(z>best+.01){ best=z; way=w; } }); }
+    pad.left=Math.max(pad.left,way[0]); pad.top=Math.max(pad.top,way[1]);
+  }
   pad.left=Math.min(pad.left,capX); pad.right=Math.min(pad.right,capX);
   pad.top=Math.min(pad.top,capY);   pad.bottom=Math.min(pad.bottom,capY);
   return {paddingTopLeft:L.point(pad.left,pad.top), paddingBottomRight:L.point(pad.right,pad.bottom)};
 }
-function fitInFrame(b,opts){ map.fitBounds(b,Object.assign(chromePadding(),opts||{})); }
-function flyInFrame(b,opts){ map.flyToBounds(b,Object.assign(chromePadding(),opts||{})); }
+function fitInFrame(b,opts){ map.fitBounds(b,Object.assign(chromePadding(L.latLngBounds(b)),opts||{})); }
+function flyInFrame(b,opts){ map.flyToBounds(b,Object.assign(chromePadding(L.latLngBounds(b)),opts||{})); }
 let userTookOver=false;   // once the reader moves the map or picks a stage, we stop re-fitting it
 if(sectors.length>0)map.fitBounds(bounds,{padding:[20,20]});
 
@@ -3281,7 +3438,7 @@ if(stageGroups.length>1){
    reader can see where they are. Starts folded on phones, where the map has little room. */
 (function initPoiLegend(){
   if(!pois.length) return;
-  const PLURAL={spot:'Spots',jump:'Jumps',water:'Water splashes',crash:'Crashes',hairpin:'Hairpins',crest:'Crests',chicane:'Chicanes',bridge:'Bridges',hazard:'Hazards',spectator:'Spectator areas',photo:'Photo spots',junction:'Junctions'};
+  const PLURAL={spot:'Spots',jump:'Jumps',water:'Water splashes',crash:'Crashes',hairpin:'Hairpins',crest:'Crests',chicane:'Chicanes',bridge:'Bridges',hazard:'Hazards',spectator:'Spectator areas',photo:'Photo spots',street:'Street View',junction:'Junctions'};
   const kinds={};   // icon key -> [{mk, key, stage, i}]
   window.__poiVisible=pois.map(function(){ return true; });
   pois.forEach(function(poi,pi){

@@ -87,6 +87,7 @@
      pulls red down a little and adds a flat amount of blue - the last part is what a chain
      of multiplying filters cannot do, which is why they go purple in the highlights. The
      plain chain in front is the fallback for anything that cannot resolve url(). */
+  .leaflet-container canvas.w4-tile { width:257px!important; height:257px!important; }
   .leaflet-layer.tv-basemap-tiles { filter: grayscale(1) sepia(1) hue-rotate(186deg) saturate(1.7) brightness(1.02); filter: url(#tv-navy); }
 
 
@@ -145,6 +146,7 @@
   .crew-l input[type=text] { margin:0; } .crew-l .crew-no { flex:0 0 40px; width:40px; text-align:center; } .crew-l .crew-name { flex:1; min-width:0; }
   .crew-l .crew-x { padding:3px 6px; font-size:10px; background:#441111; color:#ff4444; }
   .crew-l select { flex:1; min-width:0; width:0; padding:4px; font-size:11px; background:#222; border-color:#555; } .crew-l i { flex:0 0 24px; height:18px; display:flex; align-items:center; justify-content:center; } .crew-l i img { max-width:24px; max-height:18px; }
+  #map.w4 { background:radial-gradient(circle at 50% 46%,#1b8197 0,#136a7d 34%,#0a4552 66%,#04242c 100%); }
   .instructions { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 1000; background: rgba(0,0,0,0.8); border: 1px solid var(--accent); padding: 8px 16px; border-radius: 20px; font-size: 12px; pointer-events: none; display: none; }
   .instructions.visible { display: block; }
 
@@ -257,7 +259,8 @@
     <div class="map-style-switcher" id="map-style-switcher">
       <button class="map-style-btn" data-style="dark" onclick="setMapStyle('dark')">Black</button>
       <button class="map-style-btn" data-style="satellite" onclick="setMapStyle('satellite')">Satellite</button>
-      <button class="map-style-btn active" data-style="broadcast" onclick="setMapStyle('broadcast')">Broadcast</button>
+      <button class="map-style-btn active" data-style="wrc4" onclick="setMapStyle('wrc4')">WRC 4</button>
+      <button class="map-style-btn" data-style="broadcast" onclick="setMapStyle('broadcast')">Broadcast</button>
       <button class="map-style-btn" data-style="plain" onclick="setMapStyle('plain')">Plain</button>
     </div>
     <!-- Fully custom hover tooltip that we position ourselves -->
@@ -476,19 +479,46 @@ map = L.map('map',{zoomControl:true,center:[38.68,22.578],zoom:3,tap: true});
 const OSM_TILES = /^https?:$/.test(location.protocol)
   ? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
   : 'https://{s}.osm.rrze.fau.de/osmhd/{z}/{x}/{y}.png';
+/* WRC 4 ground: two map sheets, the plain dark one (which knows sea from land) and the satellite
+   one (for the lie of the land), mixed and recoloured once as each tile arrives. Sea is left
+   see-through, so the teal behind the map shows. */
+const W4Tiles=L.GridLayer.extend({
+  createTile:function(c,done){
+    const S=256, cv=document.createElement('canvas'); cv.width=cv.height=S; cv.className='w4-tile';
+    const U='https://server.arcgisonline.com/ArcGIS/rest/services/', load=function(p){ return new Promise(function(ok){ const im=new Image(); im.crossOrigin='anonymous'; im.onload=function(){ ok(im); }; im.onerror=function(){ ok(null); }; im.src=U+p; }); };
+    const up=Math.max(0,c.z-16), k=1<<up;                      // the plain sheet stops at zoom 16
+    Promise.all([load('Canvas/World_Dark_Gray_Base/MapServer/tile/'+(c.z-up)+'/'+(c.y>>up)+'/'+(c.x>>up)),load('World_Imagery/MapServer/tile/'+c.z+'/'+c.y+'/'+c.x)]).then(function(im){
+      if(!im[0]){ done(new Error('tile'),cv); return; }
+      const x=cv.getContext('2d',{willReadFrequently:true}), n=S/k; let sat=null;
+      if(im[1]){ x.drawImage(im[1],0,0,S,S); sat=x.getImageData(0,0,S,S).data; }
+      x.drawImage(im[0],(c.x%k)*n,(c.y%k)*n,n,n,0,0,S,S);
+      const px=x.getImageData(0,0,S,S), d=px.data;
+      for(let i=0;i<d.length;i+=4){
+        const g=d[i], land=g<=40?0:g>=60?1:(g-40)/20, road=g>74?Math.min(1,(g-74)/46)*118:0;
+        const l=sat?Math.max(0,((sat[i]*.3+sat[i+1]*.59+sat[i+2]*.11)-55)*.36+8):8, v=Math.max(road,l);
+        d[i]=v; d[i+1]=v; d[i+2]=v+3; d[i+3]=land*255;
+      }
+      x.putImageData(px,0,0); done(null,cv);
+    });
+    return cv;
+  }
+});
 const mapTileStyles = {
   dark: L.tileLayer(OSM_TILES,{attribution:'&copy; OpenStreetMap contributors',maxZoom:19,className:'dark-basemap-tiles'}),
   satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles &copy; Esri',maxZoom:19}),
   broadcast: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles &copy; Esri',maxZoom:19,className:'tv-basemap-tiles'}),
+  wrc4: new W4Tiles({attribution:'Tiles &copy; Esri',maxZoom:19}),
   plain: L.tileLayer(OSM_TILES,{attribution:'&copy; OpenStreetMap contributors',maxZoom:19})
 };
-let currentMapStyle = 'broadcast';
+let currentMapStyle = 'wrc4';
 mapTileStyles[currentMapStyle].addTo(map);
+document.getElementById('map').classList.toggle('w4',currentMapStyle==='wrc4');
 function setMapStyle(styleName){
   if(!mapTileStyles[styleName] || styleName===currentMapStyle) return;
   map.removeLayer(mapTileStyles[currentMapStyle]);
   currentMapStyle = styleName;
   mapTileStyles[currentMapStyle].addTo(map);
+  document.getElementById('map').classList.toggle('w4',styleName==='wrc4');
   document.querySelectorAll('#map-style-switcher .map-style-btn').forEach(b=>{
     b.classList.toggle('active', b.dataset.style===styleName);
   });
@@ -1821,6 +1851,7 @@ ${hasVideo ? `<link rel="preconnect" href="https://www.youtube.com"><link rel="p
      pulls red down a little and adds a flat amount of blue - the last part is what a chain
      of multiplying filters cannot do, which is why they go purple in the highlights. The
      plain chain in front is the fallback for anything that cannot resolve url(). */
+  .leaflet-container canvas.w4-tile { width:257px!important; height:257px!important; }
   .leaflet-layer.tv-basemap-tiles { filter: grayscale(1) sepia(1) hue-rotate(186deg) saturate(1.7) brightness(1.02); filter: url(#tv-navy); }
 
   .leaflet-control-attribution{background:rgba(0,0,0,.5)!important;color:#666!important;}
@@ -2055,6 +2086,50 @@ ${hasVideo ? `<link rel="preconnect" href="https://www.youtube.com"><link rel="p
     #poi-callout.show .pc-target i, .pc-c.swap { animation:none !important; }
   }
 
+  /* ---- WRC 4 (2004) theme: on only with the WRC 4 background ----
+     Silver panels with a stepped grey bar, dark list rows, orange-red for what is picked. */
+  body.w4 { --cell:linear-gradient(#f4f4f6,#dcdce0 55%,#c6c6cb); --blk:linear-gradient(#37373c,#17171a 60%,#0d0d0f);
+                    --edge:inset 0 1.5px 0 rgba(255,255,255,.85),0 2px 0 rgba(0,0,0,.42); --edgeb:inset 0 1.5px 0 rgba(255,255,255,.2),0 2px 0 rgba(0,0,0,.42);
+            --w4s:linear-gradient(#cbcbcd,#b9b9bc); --w4r:linear-gradient(#5a5c60,#33353a 55%,#292b2f); --w4o:linear-gradient(#ff6a24,#e8480a);
+            --w4b:linear-gradient(90deg,#bdbdc0 0 34%,#a6a6a9 34% 45%,#8e8e92 45% 56%,#747478 56% 67%,#5a5a5e 67% 78%,#3f3f43 78% 89%,#1d1d20 89%); }
+  body.w4 #map { background:radial-gradient(circle at 50% 46%,#1b8197 0,#136a7d 34%,#0a4552 66%,#04242c 100%); }
+  body.w4 #stage-info { background:var(--w4b) 0 0/100% 7px no-repeat, var(--w4s); border:0; border-radius:12px; padding-top:18px; color:#18181a; overflow:hidden; box-shadow:0 5px 20px rgba(0,0,0,.65); }
+  body.w4 #stage-info .event { color:#55555a; }
+  body.w4 #stage-info .facts { gap:4px; padding-bottom:2px; }
+  body.w4 #stage-info .fact { background:var(--blk); box-shadow:var(--edgeb); color:#fff; border-radius:0; padding:5px 9px; } body.w4 #stage-info .fact.surface { background:var(--w4o); box-shadow:inset 0 1.5px 0 rgba(255,255,255,.4),0 2px 0 rgba(0,0,0,.42); color:#fff; }
+  body.w4 #poi-legend { background:var(--w4s); border:0; border-radius:12px; box-shadow:0 5px 20px rgba(0,0,0,.65); }
+  body.w4 #poi-legend .lg-toggle { color:#2a2a2d; } body.w4 #poi-legend .lg-toggle:hover { color:#000; }
+  body.w4 #poi-legend .lg-body { padding:0 7px 8px; }
+  body.w4 #poi-legend .lg-row { align-items:stretch; gap:0; min-height:25px; padding:0; margin-bottom:5px; border-radius:0; background:var(--cell); box-shadow:var(--edge); color:#1b1b1e; font-family:'WRC Clean Bold',sans-serif; }
+  body.w4 #poi-legend .lg-pin { align-self:center; margin:0 7px; } body.w4 #poi-legend .lg-name { align-self:center; }
+  body.w4 #poi-legend .lg-row:hover { background:#fff; }
+  body.w4 #poi-legend .lg-n { display:flex; align-items:center; justify-content:center; min-width:27px; margin-left:8px; background:var(--blk); box-shadow:-3px 0 0 #bfbfc2,inset 0 1.5px 0 rgba(255,255,255,.2); color:#fff; } body.w4 #poi-legend .lg-row.off { color:#85858a; } body.w4 #poi-legend .lg-row.off .lg-n { color:#8f8f94; }
+  body.w4 #poi-legend .lg-reset { color:#b93400; border-top:0; } body.w4 #poi-legend .lg-reset:hover { color:#000; }
+  body.w4 #stage-switcher, body.w4 .map-style-switcher { background:var(--w4s); border:0; border-radius:12px; box-shadow:0 5px 20px rgba(0,0,0,.65); }
+  body.w4 #stage-switcher::-webkit-scrollbar-thumb { background:rgba(0,0,0,.4); }
+  body.w4 #stage-switcher { gap:5px; padding-bottom:9px; }
+  body.w4 .stage-tab, body.w4 .map-style-btn { background:var(--cell); box-shadow:var(--edge); border:0; color:#1b1b1e; border-radius:0; }
+  body.w4 .stage-tab:hover, body.w4 .map-style-btn:hover { background:#fff; color:#000; }
+  body.w4 .stage-tab.active, body.w4 .map-style-btn.active, body.w4 .map-style-switcher.open .ms-toggle { background:var(--w4o); box-shadow:inset 0 1.5px 0 rgba(255,255,255,.4),0 2px 0 rgba(0,0,0,.42); color:#fff; transform:none; }
+  body.w4 .map-style-switcher { gap:5px; padding:6px 6px 8px; }
+  body.w4 .map-style-switcher .ms-list { background:none; }
+  body.w4 .leaflet-control-zoom a { background:#c0c0c3!important; color:#1c1c1e!important; border-color:#8a8a8e!important; }
+  body.w4 .pc-box { background:var(--w4s); border:0; color:#18181a; }
+  body.w4 .pc-box::after { display:none; }
+  body.w4 .pc-in { background:var(--w4b) 0 0/100% 6px no-repeat; padding:15px 11px 13px; }
+  body.w4 .pc-t { color:#18181a!important; font-size:14px; }
+  /* square cells as in the graphics pack: number, flag, badge, name, each with a light top and a drop edge */
+  body.w4 .pc-box { width:262px; }
+  body.w4 .pc-r { background:none; border-radius:0; padding:0; gap:4px; min-height:26px; margin-bottom:6px; align-items:stretch; color:#1b1b1e; font-size:12px; }
+  body.w4 .pc-r > b { flex:0 0 26px; display:flex; align-items:center; justify-content:center; background:var(--blk); box-shadow:var(--edgeb); color:#fff; } body.w4 .pc-r > b:empty { display:none; }
+  body.w4 .pc-r > i { order:1; flex:0 0 35px; box-shadow:0 2px 0 rgba(0,0,0,.42); background:#222; } body.w4 .pc-r > i img { width:100%; height:100%; max-width:none; max-height:none; object-fit:cover; }
+  body.w4 .pc-r > span { order:2; display:flex; align-items:center; padding:4px 9px; background:var(--cell); box-shadow:var(--edge); }
+  body.w4 .pc-d { color:#2b2b2e; }
+  body.w4 .pc-d { margin:9px 0; }
+  body.w4 .pc-m { display:flex; align-items:center; justify-content:space-between; min-height:26px; padding-left:9px; background:var(--cell); box-shadow:var(--edge); color:#1b1b1e; font:11.5px 'WRC Clean Bold',sans-serif; }
+  body.w4 .pc-m span { align-self:stretch; display:flex; align-items:center; padding:0 10px; background:var(--blk); box-shadow:-4px 0 0 #bfbfc2,inset 0 1.5px 0 rgba(255,255,255,.2),0 2px 0 rgba(0,0,0,.42); font-weight:400; }
+  body.w4 .pc-box .mp-watch { width:100%; justify-content:center; min-height:26px; margin-top:6px; border-radius:0; background:var(--w4o); box-shadow:inset 0 1.5px 0 rgba(255,255,255,.4),0 2px 0 rgba(0,0,0,.42); }
+  @media(max-width:600px){ body.w4 #stage-info .fact { padding:4px 7px; } body.w4 #stage-switcher { gap:4px; padding-bottom:7px; } body.w4 .map-style-switcher { padding:4px 4px 6px; } body.w4 #poi-legend .lg-row { min-height:23px; } body.w4 #stage-info { padding-top:13px; background-size:100% 5px,auto; } body.w4 .pc-t { font-size:12px; } body.w4 .pc-box { width:min(60vw,220px); } body.w4 .pc-in { padding:12px 9px 11px; } body.w4 .pc-r { font-size:10.5px; min-height:23px; gap:3px; } body.w4 .pc-r > b { flex-basis:20px; } body.w4 .pc-r > i { flex-basis:29px; } body.w4 .pc-r > span { padding:3px 6px; } body.w4 .pc-m { font-size:10px; min-height:23px; } body.w4 .pc-box .mp-watch { min-height:23px; } }
   #stage-links { position:absolute; bottom:16px; left:16px; z-index:1000; display:flex; flex-wrap:wrap; gap:5px; max-width:min(60vw,420px); }
   #stage-links .slink { display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 11px; border-radius:15px; background:linear-gradient(var(--lg),var(--lg)),rgba(10,10,10,.88); border:1px solid var(--lb); color:var(--lc); text-decoration:none; font-family:'WRC Clean Bold',sans-serif; font-size:11px; letter-spacing:.3px; box-shadow:0 2px 8px rgba(0,0,0,.5); transition:color .2s ease,border-color .2s ease,background .2s ease,transform .2s ease,box-shadow .2s ease; }
   #stage-links .slink.icon-only { width:30px; padding:0; justify-content:center; }
@@ -2141,6 +2216,7 @@ ${linksHtml ? `<div id="stage-links">${linksHtml}</div>` : ''}
   <div class="ms-list" id="ms-list">
     <button class="map-style-btn ${currentMapStyle==='dark'?'active':''}" data-style="dark" onclick="setMapStyle('dark')">Black</button>
     <button class="map-style-btn ${currentMapStyle==='satellite'?'active':''}" data-style="satellite" onclick="setMapStyle('satellite')">Satellite</button>
+    <button class="map-style-btn ${currentMapStyle==='wrc4'?'active':''}" data-style="wrc4" onclick="setMapStyle('wrc4')">WRC 4</button>
     <button class="map-style-btn ${currentMapStyle==='broadcast'?'active':''}" data-style="broadcast" onclick="setMapStyle('broadcast')">Broadcast</button>
     <button class="map-style-btn ${currentMapStyle==='plain'?'active':''}" data-style="plain" onclick="setMapStyle('plain')">Plain</button>
   </div>
@@ -2161,13 +2237,39 @@ const map=L.map('map',{zoomControl:true,scrollWheelZoom:true,tap: true,preferCan
 const OSM_TILES = /^https?:$/.test(location.protocol)
   ? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
   : 'https://{s}.osm.rrze.fau.de/osmhd/{z}/{x}/{y}.png';
+/* WRC 4 ground: two map sheets, the plain dark one (which knows sea from land) and the satellite
+   one (for the lie of the land), mixed and recoloured once as each tile arrives. Sea is left
+   see-through, so the teal behind the map shows. */
+const W4Tiles=L.GridLayer.extend({
+  createTile:function(c,done){
+    const S=256, cv=document.createElement('canvas'); cv.width=cv.height=S; cv.className='w4-tile';
+    const U='https://server.arcgisonline.com/ArcGIS/rest/services/', load=function(p){ return new Promise(function(ok){ const im=new Image(); im.crossOrigin='anonymous'; im.onload=function(){ ok(im); }; im.onerror=function(){ ok(null); }; im.src=U+p; }); };
+    const up=Math.max(0,c.z-16), k=1<<up;                      // the plain sheet stops at zoom 16
+    Promise.all([load('Canvas/World_Dark_Gray_Base/MapServer/tile/'+(c.z-up)+'/'+(c.y>>up)+'/'+(c.x>>up)),load('World_Imagery/MapServer/tile/'+c.z+'/'+c.y+'/'+c.x)]).then(function(im){
+      if(!im[0]){ done(new Error('tile'),cv); return; }
+      const x=cv.getContext('2d',{willReadFrequently:true}), n=S/k; let sat=null;
+      if(im[1]){ x.drawImage(im[1],0,0,S,S); sat=x.getImageData(0,0,S,S).data; }
+      x.drawImage(im[0],(c.x%k)*n,(c.y%k)*n,n,n,0,0,S,S);
+      const px=x.getImageData(0,0,S,S), d=px.data;
+      for(let i=0;i<d.length;i+=4){
+        const g=d[i], land=g<=40?0:g>=60?1:(g-40)/20, road=g>74?Math.min(1,(g-74)/46)*118:0;
+        const l=sat?Math.max(0,((sat[i]*.3+sat[i+1]*.59+sat[i+2]*.11)-55)*.36+8):8, v=Math.max(road,l);
+        d[i]=v; d[i+1]=v; d[i+2]=v+3; d[i+3]=land*255;
+      }
+      x.putImageData(px,0,0); done(null,cv);
+    });
+    return cv;
+  }
+});
 const mapTileStyles = {
   dark: L.tileLayer(OSM_TILES,{attribution:'&copy; OpenStreetMap contributors',maxZoom:19,className:'dark-basemap-tiles'}),
   satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles &copy; Esri',maxZoom:19}),
   broadcast: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles &copy; Esri',maxZoom:19,className:'tv-basemap-tiles'}),
+  wrc4: new W4Tiles({attribution:'Tiles &copy; Esri',maxZoom:19}),
   plain: L.tileLayer(OSM_TILES,{attribution:'&copy; OpenStreetMap contributors',maxZoom:19})
 };
 let currentMapStyle = '${currentMapStyle}';
+const isW4=function(){ return currentMapStyle==='wrc4'; };
 mapTileStyles[currentMapStyle].addTo(map);
 // the active pill is baked in at export time; re-sync it so a rebuilt copy of this
 // page (see PAGE_SRC) highlights whichever basemap it actually opened with
@@ -2177,6 +2279,7 @@ function setMapStyle(styleName){
   map.removeLayer(mapTileStyles[currentMapStyle]);
   currentMapStyle = styleName;
   mapTileStyles[currentMapStyle].addTo(map);
+  if(window.w4Look) w4Look();
   document.querySelectorAll('#map-style-switcher .map-style-btn[data-style]').forEach(b=>{
     b.classList.toggle('active', b.dataset.style===styleName);
   });
@@ -2658,7 +2761,11 @@ function refreshLines(instant){
   }
   if(!lineRaf){ lineAt=performance.now(); lineRaf=requestAnimationFrame(lineStep); }
 }
-function lineDraw(l,v){ l.glow.setStyle({weight:v.gw,opacity:v.go}); l.core.setStyle({weight:v.cw,opacity:v.co}); }
+function lineDraw(l,v){
+  if(isW4()){ const lone=stageFocus!==null||stageGroups.length<2, hot=v.cw>(stageFocus!==null?4.5:3.5), w=(lone?2.5:2)+(hot?1.2:0);
+    l.glow.setStyle({color:'#000',weight:w+2.2,opacity:.9}); l.core.setStyle({color:hot?'#ff4a00':'#ffa23c',weight:w,opacity:v.co<.9?.55:1}); return; }
+  l.glow.setStyle({color:l.col||'#fc4d03',weight:v.gw,opacity:v.go}); l.core.setStyle({color:'#fff',weight:v.cw,opacity:v.co});
+}
 function lineStep(){
   lineRaf=0;
   const t=performance.now(), k=1-Math.exp(-Math.max(8,t-lineAt)/55); lineAt=t;
@@ -2725,10 +2832,10 @@ const stageLayerGroups = stageGroups.map(()=>[]);
 
 sectors.forEach((sec,si)=>{
   const ll=sec.coords.map(p=>[p.lat,p.lng]);ll.forEach(x=>bounds.extend(x));
-  const glow=L.polyline(ll,{color:sec.color,weight:7.5,opacity:0.9,lineCap:'round',lineJoin:'round',interactive:false,smoothFactor:3.0}).addTo(map);
-  const core=L.polyline(ll,{color:'#fff',weight:3,opacity:1,lineCap:'round',lineJoin:'round',interactive:false,smoothFactor:2.0}).addTo(map);
+  const glow=L.polyline(ll,{color:sec.color,weight:7.5,opacity:0.9,lineCap:'round',lineJoin:'round',interactive:false,smoothFactor:.8}).addTo(map);
+  const core=L.polyline(ll,{color:'#fff',weight:3,opacity:1,lineCap:'round',lineJoin:'round',interactive:false,smoothFactor:.8}).addTo(map);
   const hit=L.polyline(ll,{color:'transparent',weight:30,opacity:0,lineCap:'round',lineJoin:'round',interactive:true,smoothFactor:2.0}).addTo(map);
-  sLayers[si]={core,glow,hit};
+  sLayers[si]={core,glow,hit,col:sec.color};
   if(sec.__stageIdx!==undefined && stageLayerGroups[sec.__stageIdx]) stageLayerGroups[sec.__stageIdx].push({core,glow,hit});
   const secVid = ytId(sec.video);
   const secData={ color:sec.color, title:sec.name, desc:sec.desc,
@@ -2993,8 +3100,8 @@ function traceStage(gIdx){
   cancelAnimationFrame(lineRaf); lineRaf=0;
   layers.forEach(function(l){ l.core.setStyle({opacity:0}); l.glow.setStyle({opacity:0}); });
   traceRestore=true;
-  const glow=L.polyline(g.coords,{renderer:traceRenderer,color:g.color,weight:10,opacity:.95,lineCap:'round',lineJoin:'round',interactive:false}).addTo(map);
-  const core=L.polyline(g.coords,{renderer:traceRenderer,color:'#fff',weight:4,opacity:1,lineCap:'round',lineJoin:'round',interactive:false}).addTo(map);
+  const glow=L.polyline(g.coords,{renderer:traceRenderer,color:isW4()?'#000':g.color,weight:isW4()?4.7:10,opacity:.95,lineCap:'round',lineJoin:'round',interactive:false}).addTo(map);
+  const core=L.polyline(g.coords,{renderer:traceRenderer,color:isW4()?'#ffa23c':'#fff',weight:isW4()?2.5:4,opacity:1,lineCap:'round',lineJoin:'round',interactive:false}).addTo(map);
   traceLayers=[glow,core];
   let drew=false;
   traceLayers.forEach(function(l){
@@ -3369,6 +3476,36 @@ if(sectors.length>0){
   });
   ['fullscreenchange','webkitfullscreenchange','MSFullscreenChange'].forEach(function(ev){document.addEventListener(ev,paint);});
   paint();
+})();
+/* ---- WRC 4 background ----
+   As on the 2004 game's rally screen: black land, teal sea, the route in orange, and a grid laid
+   over it. Squares the route runs through are lit; the orange one holds the spot being read, or
+   the start of the stage when no card is open. */
+(function(){
+  map.createPane('w4grid').style.zIndex=350; map.getPane('w4grid').style.pointerEvents='none';
+  const crs=L.CRS.EPSG3857, Z=12, layer=L.layerGroup(), P=p=>crs.latLngToPoint(L.latLng(p[0]!==undefined?p[0]:p.lat,p[0]!==undefined?p[1]:p.lng),Z);
+  const own=L.svg({pane:'w4grid'}); let cells=new Map(), g=null, home=null;
+  const keyOf=q=>Math.floor((q.x-g.x)/g.s)+','+Math.floor((q.y-g.y)/g.s);
+  function paint(at){ const hit=at?keyOf(P(at)):home;
+    cells.forEach((c,k)=>c.r.setStyle(k===hit?{fillColor:'#ff8a1e',fillOpacity:.5}:c.lit?{fillColor:'#4cc0d8',fillOpacity:.24}:{fillOpacity:0})); }
+  function build(){
+    layer.clearLayers(); cells=new Map(); if(!isW4()) return;
+    const list=stageFocus!==null?[stageGroups[stageFocus]]:stageGroups, pts=[]; list.forEach(s=>s.coords.forEach(c=>pts.push(P(c)))); if(!pts.length) return;
+    let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity; pts.forEach(q=>{ a=Math.min(a,q.x); b=Math.min(b,q.y); c=Math.max(c,q.x); d=Math.max(d,q.y); });
+    const s=Math.max(c-a,d-b,8)*1.12/(stageFocus!==null?6:8), nx=Math.ceil((c-a)*1.06/s)||1, ny=Math.ceil((d-b)*1.06/s)||1;
+    g={s,x:(a+c)/2-nx*s/2,y:(b+d)/2-ny*s/2};
+    const lit=new Set(pts.map(keyOf)); home=stageFocus!==null||stageGroups.length<2?keyOf(pts[0]):null;
+    for(let i=0;i<nx;i++) for(let j=0;j<ny;j++){ const ll=(x,y)=>crs.pointToLatLng(L.point(x,y),Z);
+      const r=L.rectangle([ll(g.x+i*s,g.y+j*s),ll(g.x+(i+1)*s,g.y+(j+1)*s)],{renderer:own,pane:'w4grid',interactive:false,color:'#ffc48a',weight:1,opacity:.5,fillOpacity:0});
+      cells.set(i+','+j,{r,lit:lit.has(i+','+j)}); layer.addLayer(r); }
+    if(!map.hasLayer(layer)) layer.addTo(map); paint(null);
+  }
+  window.w4Look=function(){ document.body.classList.toggle('w4',isW4()); build(); refreshLines(true); };
+  const op=window.openCallout, cl=window.closeCallout;
+  window.openCallout=function(k,at){ const r=op.apply(this,arguments); if(isW4()&&g) paint(at); return r; };
+  window.closeCallout=function(){ const r=cl.apply(this,arguments); if(isW4()&&g) paint(null); return r; };
+  const pf=window.__pointsForStage; window.__pointsForStage=function(i){ if(pf) pf(i); setTimeout(build,0); };
+  w4Look();
 })();
 <\/script>
 ${analyticsCode ? `<!-- View counting: GoatCounter, cookieless. Remove these two lines to stop counting. -->

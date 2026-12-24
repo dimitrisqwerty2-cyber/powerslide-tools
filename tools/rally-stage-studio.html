@@ -92,14 +92,25 @@
   /* ---- Custom floating tooltip ---- */
   /* We build our own tooltip div that we move with JS, bypassing Leaflet's tooltip system entirely for sector hover */
   #custom-hover {
-    position: absolute;
+    position: absolute; left: 0; top: 0;
     z-index: 9999;
     pointer-events: none;
-    display: none;
+    display: flex;
     flex-direction: column;
     align-items: center;
-    transform: translate(-50%, calc(-100% - 14px)); /* center-x, sit above cursor */
+    opacity: 0; visibility: hidden;             /* faded, and moved by transform, so it never blinks between sectors */
+    transition: opacity .14s ease, visibility 0s linear .14s;
+    will-change: transform;
   }
+  #custom-hover.on { opacity: 1; visibility: visible; transition: opacity .14s ease; }
+  #custom-hover.below { flex-direction: column-reverse; }
+  #custom-hover .ch-box { transform: translateX(var(--sx,0px)); }
+  #custom-hover.swap .ch-box > * { animation: ch-swap .18s ease both; }
+  @keyframes ch-swap { from { opacity: .15; } to { opacity: 1; } }
+  .sec-line { transition: stroke-width .16s ease, stroke-opacity .16s ease; }
+  .leaflet-marker-draggable > div { transition: scale .16s ease; }
+  .leaflet-marker-draggable:hover > div { scale: 1.15; }
+  @media (prefers-reduced-motion: reduce){ #custom-hover, #custom-hover.on, .sec-line, .leaflet-marker-draggable > div { transition: none; } #custom-hover.swap .ch-box > * { animation: none; } }
   #custom-hover .ch-box {
     background: rgba(15,15,15,0.97);
     border: 1px solid rgba(255,255,255,0.12);
@@ -379,25 +390,61 @@ const hoverLine  = document.getElementById('ch-line');
 const mapWrapper = document.querySelector('.map-wrapper');
 
 const hoverImg = document.getElementById('ch-img');
-function showHover(e, sec) {
-  if (sec.photo) { hoverImg.src = sec.photo; hoverImg.style.display = 'block'; } else { hoverImg.style.display = 'none'; hoverImg.src = ''; }
+const calmMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+/* The card waits a moment before it opens and before it leaves, so running along the road goes
+   from one sector to the next without a blink, and it eases after the cursor instead of
+   being nailed to it. */
+let hvShowT=0, hvHideT=0, hvSec=null, hvAt=null, hvPos=null, hvRaf=0;
+function fillHover(sec) {
+  hvSec = sec;
+  if (sec.photo) { if (hoverImg.getAttribute('src') !== sec.photo) hoverImg.src = sec.photo; hoverImg.style.display = 'block'; }
+  else { hoverImg.style.display = 'none'; hoverImg.removeAttribute('src'); }
   hoverTitle.textContent = sec.name;
   hoverTitle.style.color = sec.color;
   hoverDesc.textContent  = sec.desc;
   hoverMeta.innerHTML    = `Length&nbsp; <span>${sec.dist}&nbsp;km</span>` + (ytId(sec.video) ? ` &nbsp;<span style="color:#ff4444">&#9654;&nbsp;Video</span>` : '');
   hoverLine.style.background = sec.color;
-  hoverEl.style.borderTopColor = sec.color;
+}
+function showHover(e, sec) {
   moveHover(e);
-  hoverEl.style.display = 'flex';
+  clearTimeout(hvHideT); clearTimeout(hvShowT);
+  const on = hoverEl.classList.contains('on');
+  if (on && hvSec === sec) return;
+  hvShowT = setTimeout(()=>{
+    hoverEl.classList.remove('swap');
+    fillHover(sec);
+    if (on) { void hoverEl.offsetWidth; hoverEl.classList.add('swap'); }
+    else hvPos = null;                       // a fresh card starts at the cursor
+    hoverEl.classList.add('on');
+    placeHover();
+  }, 50);
 }
-
 function moveHover(e) {
+  const p = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || e;
   const rect = mapWrapper.getBoundingClientRect();
-  hoverEl.style.left = (e.clientX - rect.left) + 'px';
-  hoverEl.style.top  = (e.clientY - rect.top)  + 'px';
+  hvAt = {x: p.clientX - rect.left, y: p.clientY - rect.top};
+  if (!hvRaf && hoverEl.classList.contains('on')) hvRaf = requestAnimationFrame(placeHover);
 }
-
-function hideHover() { hoverEl.style.display = 'none'; }
+function placeHover() {
+  hvRaf = 0;
+  if (!hvAt) return;
+  if (!hvPos || calmMotion) hvPos = {x: hvAt.x, y: hvAt.y};
+  hvPos.x += (hvAt.x - hvPos.x) * .35; hvPos.y += (hvAt.y - hvPos.y) * .35;
+  const settled = Math.abs(hvAt.x - hvPos.x) + Math.abs(hvAt.y - hvPos.y) < .4;
+  if (settled) hvPos = {x: hvAt.x, y: hvAt.y};
+  const w = hoverEl.offsetWidth, h = hoverEl.offsetHeight, W = mapWrapper.clientWidth;
+  const below = hvPos.y - h - 14 < 4;          // no room above: hang the card under the cursor
+  hoverEl.classList.toggle('below', below);
+  const left = hvPos.x - w/2, shift = Math.max(6, Math.min(left, W - w - 6)) - left;
+  hoverEl.style.setProperty('--sx', shift.toFixed(1) + 'px');
+  hoverEl.style.transform = 'translate(' + left.toFixed(1) + 'px,' + (below ? hvPos.y + 14 : hvPos.y - h - 14).toFixed(1) + 'px)';
+  if (!settled && hoverEl.classList.contains('on')) hvRaf = requestAnimationFrame(placeHover);
+}
+function hideHover(soon) {
+  clearTimeout(hvShowT); clearTimeout(hvHideT);
+  if (soon) hvHideT = setTimeout(()=>hoverEl.classList.remove('on'), 110);
+  else hoverEl.classList.remove('on');
+}
 
 /* ---- Error ---- */
 let msgTimer=0;
@@ -474,12 +521,15 @@ function initSidebarSections(){
 document.addEventListener('DOMContentLoaded', initSidebarSections);
 
 /* ---- Select sector ---- */
+/* A click travels to the sector in one move instead of jumping when it is far away */
+function glideToBounds(b){ map.flyToBounds(b,{padding:[40,40],duration:.7,easeLinearity:.25,animate:!calmMotion}); }
 function selectSector(id) {
   selectedSectorId = id;
   sectorsData.forEach(sec => {
     const l = sectorLayers[sec.id]; if(!l) return;
     const on = (id===null || id===sec.id);
-    if(id===sec.id){ l.glow.setStyle({weight:10,opacity:1}); l.core.setStyle({weight:4,opacity:1}); l.glow.bringToFront(); l.core.bringToFront(); }
+    if(id===sec.id){ l.glow.bringToFront(); l.core.bringToFront(); const el=l.core.getElement(); if(el) el.getBoundingClientRect(); // settle the re-ordered lines first, or the width change would not ease
+      l.glow.setStyle({weight:10,opacity:1}); l.core.setStyle({weight:4,opacity:1}); }
     else            { l.glow.setStyle({weight:7.5,opacity: on?0.9:0.3}); l.core.setStyle({weight:3,opacity: on?1:0.35}); }
   });
   document.querySelectorAll('.card').forEach(c=>c.classList.remove('active'));
@@ -808,8 +858,8 @@ function renderUI(){
   // Sector lines
   sectorsData.forEach(sec=>{
     const ll=sec.coords.map(p=>[p.lat,p.lng]);
-    const glow=L.polyline(ll,{color:sec.color,weight:7.5,opacity:0.9,lineCap:'round',lineJoin:'round',interactive:false}).addTo(map);
-    const core=L.polyline(ll,{color:'#ffffff',weight:3,opacity:1, lineCap:'round',lineJoin:'round',interactive:false}).addTo(map);
+    const glow=L.polyline(ll,{className:'sec-line',color:sec.color,weight:7.5,opacity:0.9,lineCap:'round',lineJoin:'round',interactive:false}).addTo(map);
+    const core=L.polyline(ll,{className:'sec-line',color:'#ffffff',weight:3,opacity:1, lineCap:'round',lineJoin:'round',interactive:false}).addTo(map);
     const hit =L.polyline(ll,{color:'transparent',weight:30,opacity:0,lineCap:'round',lineJoin:'round',interactive:true}).addTo(map);
     sectorLayers[sec.id]={core,glow,hit};
 
@@ -819,8 +869,8 @@ function renderUI(){
     hit.on('touchstart', e=>{ if(!isSplitMode){ showHover(e.originalEvent,sec); moveHover(e.originalEvent); }});
     hit.on('touchmove',  e=>{ if(!isSplitMode) moveHover(e.originalEvent); });
     hit.on('touchend',   e=>{ L.DomEvent.stopPropagation(e.originalEvent); if(!isSplitMode) hideHover(); });
-    hit.on('mouseout',   ()=>{ if(!isSplitMode&&selectedSectorId!==sec.id){ glow.setStyle({weight:7.5,opacity:(selectedSectorId===null)?0.9:0.3}); core.setStyle({weight:3}); } hideHover(); });
-    hit.on('click', e=>{ L.DomEvent.stopPropagation(e.originalEvent); if(isSplitMode){bgLine.fire('click',e);}else{hideHover();selectSector(sec.id);map.fitBounds(core.getBounds(),{padding:[40,40]});} });
+    hit.on('mouseout',   ()=>{ if(!isSplitMode&&selectedSectorId!==sec.id){ glow.setStyle({weight:7.5,opacity:(selectedSectorId===null)?0.9:0.3}); core.setStyle({weight:3}); } hideHover(true); });
+    hit.on('click', e=>{ L.DomEvent.stopPropagation(e); if(isSplitMode){bgLine.fire('click',e);}else{hideHover();selectSector(sec.id);glideToBounds(core.getBounds());} });
 
     mapLayers.push(glow,core,hit);
     if(sec.startIdx!==0 && ll.length>1){ const m=L.marker(ll[0],{icon:splitTickIcon(ll[0],ll[Math.min(3,ll.length-1)]),draggable:true,title:'Drag to move this split',zIndexOffset:600}).addTo(map); mapLayers.push(m);
@@ -838,12 +888,12 @@ function renderUI(){
     const pt=getLatLngAtKm(parseFloat(poi.km)||0);
     const mk=L.marker([pt.lat,pt.lng],{icon:poiDivIcon(poi.icon),draggable:true,zIndexOffset:700}).addTo(map);
     const html=buildPoiTooltipHtml(poi);
-    const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    const isTouch = !window.matchMedia('(hover: hover) and (pointer: fine)').matches;   // a laptop with a touch screen still has a mouse
     if (!isTouch) {
         mk.bindTooltip(html,{className:'poi-tt',direction:'top',offset:[0,-12],permanent:false});
     } else {
         mk.bindPopup(html,{className:'poi-tt',closeButton:false,offset:[0,-12],autoPan:false});
-        mk.on('click', e=>{ L.DomEvent.stopPropagation(e.originalEvent); mk.openPopup(); });
+        mk.on('click', e=>{ L.DomEvent.stopPropagation(e); mk.openPopup(); });
     }
     poiLayers[poi.id]=mk;
     mk.on('dragstart', ()=>{ pushUndo(); if(mk.closeTooltip) mk.closeTooltip(); });
@@ -904,7 +954,7 @@ function renderUI(){
       reader.readAsDataURL(file);
     });
 
-    card.addEventListener('click', e=>{ if(isSplitMode||['INPUT','TEXTAREA','BUTTON'].includes(e.target.tagName)) return; selectSector(sec.id); if(sectorLayers[sec.id]) map.fitBounds(sectorLayers[sec.id].core.getBounds(),{padding:[40,40]}); });
+    card.addEventListener('click', e=>{ if(isSplitMode||['INPUT','TEXTAREA','BUTTON'].includes(e.target.tagName)) return; selectSector(sec.id); if(sectorLayers[sec.id]) glideToBounds(sectorLayers[sec.id].core.getBounds()); });
     card.addEventListener('mouseenter', ()=>{ if(!isSplitMode&&selectedSectorId!==sec.id&&sectorLayers[sec.id]){ sectorLayers[sec.id].glow.setStyle({weight:10,opacity:1}); sectorLayers[sec.id].core.setStyle({weight:4}); } });
     card.addEventListener('mouseleave', ()=>{ if(!isSplitMode&&selectedSectorId!==sec.id&&sectorLayers[sec.id]){ sectorLayers[sec.id].glow.setStyle({weight:7.5,opacity:(selectedSectorId===null)?0.9:0.3}); sectorLayers[sec.id].core.setStyle({weight:3}); } });
   });
@@ -916,7 +966,7 @@ function renderUI(){
     const glow = L.polyline(ll,{color:sec.color,weight:7,opacity:0.4,lineCap:'round',lineJoin:'round',interactive:false}).addTo(map);
     const core = L.polyline(ll,{color:'#aaa',weight:2.5,opacity:0.8,lineCap:'round',lineJoin:'round',interactive:false}).addTo(map);
     const hit=L.polyline(ll,{color:'transparent',weight:30,opacity:0,lineCap:'round',lineJoin:'round',interactive:true}).addTo(map);
-    hit.on('mouseover',e=>showHover(e.originalEvent,sec)); hit.on('mousemove',e=>moveHover(e.originalEvent)); hit.on('mouseout',()=>hideHover());
+    hit.on('mouseover',e=>showHover(e.originalEvent,sec)); hit.on('mousemove',e=>moveHover(e.originalEvent)); hit.on('mouseout',()=>hideHover(true));
     mapLayers.push(glow, core, hit);
     
     // Add start and finish for merged
@@ -1778,7 +1828,10 @@ ${hasVideo ? `<link rel="preconnect" href="https://www.youtube.com"><link rel="p
   }
   /* ---- POI pin ---- */
   .poi-pin { position:relative; width:20px; height:20px; border-radius:50%; background:rgba(12,12,12,.92); border:2px solid var(--pc,#fff); box-shadow:0 2px 6px rgba(0,0,0,.65); display:flex; align-items:center; justify-content:center; transition:transform .18s ease; }
-  .poi-pin.is-open { transform:scale(1.18); }
+  .leaflet-marker-icon:hover > .poi-pin { transform:scale(1.12); }
+  .poi-pin.is-open, .leaflet-marker-icon:hover > .poi-pin.is-open { transform:scale(1.18); }
+  /* a little slack around the pin, so it is not lost by a pixel */
+  .leaflet-marker-icon > .poi-pin::before { content:''; position:absolute; inset:-6px; border-radius:50%; }
 
   /* ---- Stacked points ----
      The count rides on the corner of the pin that stands for the spot, and the fan lays the
@@ -1793,7 +1846,10 @@ ${hasVideo ? `<link rel="preconnect" href="https://www.youtube.com"><link rel="p
             animation:pf-in .18s cubic-bezier(.2,.9,.3,1.2) both; }
   .pf-pin:hover .poi-pin { transform:scale(1.15); }
   @keyframes pf-in { from { opacity:0; transform:scale(.6); } to { opacity:1; transform:scale(1); } }
-  @media (prefers-reduced-motion: reduce){ .pf-pin { animation:none; } }
+  .pf-ghost { position:absolute; inset:0; pointer-events:none; animation:pf-out .16s ease both; }
+  .pf-ghost .pf-pin { animation:none; pointer-events:none; }
+  @keyframes pf-out { to { opacity:0; } }
+  @media (prefers-reduced-motion: reduce){ .pf-pin, .pf-ghost { animation:none; } }
   /* ---- Click callout ----
      A leader line grows out of the pin at an angle and a panel unfolds at the end of it,
      the way a spot is annotated on a recce note. The whole thing is positioned in
@@ -1801,15 +1857,18 @@ ${hasVideo ? `<link rel="preconnect" href="https://www.youtube.com"><link rel="p
   #poi-callout { position:absolute; inset:0; z-index:1250; pointer-events:none; display:none; }
   #poi-callout.on { display:block; }
   .pc-line { position:absolute; height:3px; background:var(--pc,#fff); transform-origin:0 50%;
-             width:0; border-radius:2px; box-shadow:0 0 10px rgba(0,0,0,.7);
-             transition:width .28s cubic-bezier(.25,.85,.35,1);
+             width:var(--len,96px); border-radius:2px; box-shadow:0 0 10px rgba(0,0,0,.7);
+             /* the length is always true and only the reveal is animated, so the line never lags behind the map */
+             clip-path:inset(-12px 100% -12px 0);
+             transition:clip-path .22s cubic-bezier(.25,.85,.35,1), background-color .2s ease;
              pointer-events:auto; cursor:pointer; }
   /* ---- Target ----
      Rings on the spot itself, the way the TV maps mark the place a label is talking about.
      The innermost disc is dropped when a point's own pin is already sitting there. */
   .pc-target { position:absolute; width:0; height:0; }
   .pc-target i { position:absolute; left:0; top:0; border-radius:50%; border:2px solid var(--pc,#fff);
-                 box-shadow:0 0 6px rgba(0,0,0,.75); opacity:0; transform:translate(-50%,-50%) scale(.4); }
+                 box-shadow:0 0 6px rgba(0,0,0,.75); opacity:0; transform:translate(-50%,-50%) scale(.4);
+                 transition:opacity .16s ease, transform .16s ease; }
   .pc-target i:nth-child(1) { width:9px; height:9px; border:0; background:var(--pc,#fff); }
   .pc-target i:nth-child(2) { width:22px; height:22px; }
   .pc-target i:nth-child(3) { width:38px; height:38px; border-width:1.5px; }
@@ -1831,13 +1890,19 @@ ${hasVideo ? `<link rel="preconnect" href="https://www.youtube.com"><link rel="p
   .pc-box { position:absolute; width:210px; background:rgba(9,15,26,.94); border:1px solid rgba(255,255,255,.3);
             border-radius:4px; overflow:hidden; color:#fff; pointer-events:auto;
             box-shadow:0 10px 30px rgba(0,0,0,.75);
-            opacity:0; transform:scale(.82); transition:opacity .2s ease, transform .28s cubic-bezier(.2,.9,.3,1.2); }
-  #poi-callout.show .pc-line { width:var(--len,96px); }
+            opacity:0; transform:scale(.9); transition:opacity .16s ease, transform .22s cubic-bezier(.2,.9,.3,1.1); }
+  #poi-callout.show .pc-line { clip-path:inset(-12px -8px -12px 0); }
   #poi-callout.show .pc-dot  { opacity:1; }
-  #poi-callout.show .pc-box  { opacity:1; transform:scale(1); transition-delay:.17s; }
+  #poi-callout.show .pc-box  { opacity:1; transform:scale(1); }
+  #poi-callout.fresh .pc-box { transition-delay:.08s; }
+  /* on its way out, or sliding to the next spot, the panel must not catch the cursor */
+  #poi-callout.bye .pc-box, #poi-callout.bye .pc-line,
+  #poi-callout.gliding .pc-box, #poi-callout.gliding .pc-line { pointer-events:none; }
+  .pc-c.swap { animation:pc-swap .24s ease both; }
+  @keyframes pc-swap { from { opacity:0; } to { opacity:1; } }
   /* The point's own colour runs down the panel's edge as well as through the title, so the
      kind of point still reads when the photo is all that is showing */
-  .pc-box::after { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--pc,#fff); }
+  .pc-box::after { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--pc,#fff); transition:background-color .2s ease; }
   /* The photo fills the panel's width, as it did before: it keeps its natural height up to
      a ceiling, and only what is taller than that gets trimmed top and bottom. */
   .pc-box img { display:block; width:100%; max-height:132px; object-fit:cover; object-position:center; background:#111; }
@@ -1863,7 +1928,7 @@ ${hasVideo ? `<link rel="preconnect" href="https://www.youtube.com"><link rel="p
   }
   @media (prefers-reduced-motion: reduce){
     .pc-line, .pc-box, .pc-dot, .poi-pin, .pc-target i { transition:none !important; }
-    #poi-callout.show .pc-target i { animation:none !important; }
+    #poi-callout.show .pc-target i, .pc-c.swap { animation:none !important; }
   }
 
   #stage-links { position:absolute; bottom:16px; left:16px; z-index:1000; display:flex; flex-wrap:wrap; gap:5px; max-width:min(60vw,420px); }
@@ -2081,17 +2146,95 @@ window.stopMapClick=function(e){
   oe._stopped=true;                 // stops the map target later in the same pass
   L.DomEvent.stopPropagation(oe);   // stops it bubbling to the container handler
 };
-window.calloutHold=function(){ clearTimeout(pcHideT); };
-window.calloutRelease=function(){
+const pcCalm=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+/* ---- Reading the cursor ----
+   The road usually runs between a pin and its panel, so the way to the panel crosses sectors.
+   A hover therefore asks for a panel rather than opening it: the request waits a moment, and
+   keeps waiting while the cursor is heading for the panel that is already open. */
+let pcWant=null, pcWantT=0, pcTrail=[];
+document.addEventListener('mousemove',function(e){
+  const t=performance.now();
+  pcTrail.push({x:e.clientX,y:e.clientY,t:t});
+  while(pcTrail.length>2 && t-pcTrail[1].t>70) pcTrail.shift();
+},true);
+function pcAiming(){
+  if(!pcKey || pcTrail.length<2) return false;
+  const a=pcTrail[0], b=pcTrail[pcTrail.length-1];
+  if(performance.now()-b.t>90) return false;            // the cursor has stopped
+  const dx=b.x-a.x, dy=b.y-a.y;
+  if(Math.hypot(dx,dy)<3) return false;
+  const r=pcEls().box.getBoundingClientRect(), pad=14;
+  // does the cursor's heading run into the panel?
+  let lo=0, hi=Infinity;
+  const axes=[[b.x,dx,r.left-pad,r.right+pad],[b.y,dy,r.top-pad,r.bottom+pad]];
+  for(let i=0;i<2;i++){
+    const o=axes[i][0], d=axes[i][1], m=axes[i][2], n=axes[i][3];
+    if(Math.abs(d)<.01){ if(o<m||o>n) return false; continue; }
+    const t1=(m-o)/d, t2=(n-o)/d;
+    lo=Math.max(lo,Math.min(t1,t2)); hi=Math.min(hi,Math.max(t1,t2));
+  }
+  return lo<=hi;
+}
+function pcCancelWant(){ clearTimeout(pcWantT); pcWant=null; }
+window.calloutHover=function(key, open, isPin){
   clearTimeout(pcHideT);
-  pcHideT=setTimeout(function(){ if(!pcPinned) closeCallout(); }, 320);
+  if(pcKey===key){ pcCancelWant(); return; }
+  if(pcPinned || pcWant===key) return;      // a pinned callout is not stolen by a passing hover
+  pcCancelWant();
+  pcWant=key;
+  const go=function(){
+    if(pcAiming()){ pcWantT=setTimeout(go,60); return; }
+    pcCancelWant(); open();
+  };
+  pcWantT=setTimeout(go, pcKey?(isPin?60:110):(isPin?30:60));
 };
+window.calloutHold=function(){ clearTimeout(pcHideT); pcCancelWant(); };
+window.calloutRelease=function(){
+  clearTimeout(pcHideT); pcCancelWant();
+  const go=function(){
+    if(pcPinned) return;
+    if(pcAiming()){ pcHideT=setTimeout(go,80); return; }
+    closeCallout();
+  };
+  pcHideT=setTimeout(go, 300);
+};
+map.on('dragstart', pcCancelWant);
 /* The panel goes in whichever diagonal covers the least of the route and needs the least
    nudging to stay on the map. That choice is made when the callout opens, the zoom settles or
    the photo loads - not on every pan frame - so the panel does not hop corners mid-glide.
    The line is drawn to the panel's real corner, so clamping at an edge never leaves it
    pointing at thin air or buried under the panel. */
 let pcDir=null, pcRouteCache=null;
+/* What is on screen right now (pcShown) is kept apart from where things belong. A change of
+   spot, corner or zoom starts a blend from the first to the second, worked out again on each
+   frame, so it stays right even while the map itself is moving. */
+let pcShown=null, pcBlend=null, pcRaf=0, pcH=0, pcZoom=null, pcGhost=null, pcByeT=0;
+function pcEaseOut(t){ return 1-Math.pow(1-t,3); }
+function pcEaseZoom(t){                 // Leaflet's own zoom curve, cubic-bezier(0,0,.25,1)
+  let a=0,b=1,m=.5;
+  for(let i=0;i<14;i++){ m=(a+b)/2; if(.75*(1-m)*m*m+m*m*m<t) a=m; else b=m; }
+  return 3*(1-m)*m*m+m*m*m;
+}
+function pcGlide(ms,ease){
+  if(pcCalm||!pcShown) return;
+  pcBlend={from:pcShown, d:null, t0:performance.now(), ms:ms, ease:ease||pcEaseOut};
+}
+function pcPoint(ll){
+  if(!pcZoom) return map.latLngToContainerPoint(ll);
+  return map.project(ll,pcZoom.zoom).subtract(map.project(pcZoom.center,pcZoom.zoom)).add(map.getSize().divideBy(2));
+}
+// Photos are decoded ahead of time, so a panel opens at its full height instead of growing.
+const pcImgs=new Map();
+function pcPhoto(src){
+  let im=pcImgs.get(src);
+  if(!im){ im=new Image(); im.alt=''; im.src=src; pcImgs.set(src,im); if(im.decode) im.decode().catch(function(){}); }
+  return im;
+}
+window.addEventListener('load',function(){
+  const q=sectors.concat(pois).map(function(x){ return x.photo; }).filter(Boolean);
+  const next=function(){ if(!q.length) return; pcPhoto(q.shift()); setTimeout(next,60); };
+  setTimeout(next,500);
+});
 function pcRoutePts(){
   if(pcRouteCache) return pcRouteCache;
   const pts=[];
@@ -2119,7 +2262,7 @@ function pcRect(p,dir,len,bw,bh,size){
   const x=Math.max(6,Math.min(bx,size.x-bw-6)), y=Math.max(6,Math.min(by,size.y-bh-6));
   return {x:x, y:y, shift:Math.abs(x-bx)+Math.abs(y-by)};
 }
-function pcChooseDir(p,len,bw,bh,size){
+function pcChooseDir(p,len,bw,bh,size,was){
   const pts=pcRoutePts().map(function(ll){ return map.latLngToContainerPoint(ll); });
   let best=null;
   [[1,-1],[-1,-1],[1,1],[-1,1]].forEach(function(dir,i){
@@ -2127,29 +2270,45 @@ function pcChooseDir(p,len,bw,bh,size){
     const inside=function(q,pad){ return q.x>r.x-pad && q.x<r.x+bw+pad && q.y>r.y-pad && q.y<r.y+bh+pad; };
     let hits=0;
     pts.forEach(function(q){ if(inside(q,8)) hits++; });
-    const score=(inside(p,14)?1e6:0) + hits*10 + r.shift*4 + i;   // i keeps the old up-right preference on ties
+    const score=(inside(p,14)?1e6:0) + hits*10 + r.shift*4 + i - (was&&was[0]===dir[0]&&was[1]===dir[1]?25:0);   // stay in the same corner when it is nearly as good; i keeps the old up-right preference on ties
     if(!best || score<best.score) best={dir:dir, score:score};
   });
   return best.dir;
 }
 function placeCallout(){
-  if(!pcAnchor) return;
+  const at=pcAnchor||pcGhost;
+  if(!at) return;
   const {root,line,dot,target,box}=pcEls();
   const size=map.getSize();
-  const p=map.latLngToContainerPoint(pcAnchor);
+  const p=pcPoint(at);
   const len=(size.x<520||size.y<420)?74:104;
-  const bw=box.offsetWidth||210, bh=box.offsetHeight||120;
-  if(!pcDir) pcDir=pcChooseDir(p,len,bw,bh,size);
+  if(!pcBlend) pcH=box.offsetHeight||120;
+  const bw=box.offsetWidth||210, bh=pcH;
+  if(!pcDir) pcDir=pcChooseDir(p,len,bw,bh,size,pcDirWas);
   const r=pcRect(p,pcDir,len,bw,bh,size);
-  const cx=r.x+((pcDir[0]>0)?0:bw), cy=r.y+((pcDir[1]>0)?0:bh);   // panel corner facing the anchor
-  root.style.setProperty('--len',Math.hypot(cx-p.x,cy-p.y).toFixed(1)+'px');
-  line.style.left=p.x+'px'; line.style.top=p.y+'px';
-  line.style.transform='rotate('+(Math.atan2(cy-p.y,cx-p.x)*180/Math.PI).toFixed(2)+'deg)';
-  target.style.left=p.x+'px'; target.style.top=p.y+'px';
-  dot.style.left=cx+'px'; dot.style.top=cy+'px';
-  box.style.left=r.x+'px'; box.style.top=r.y+'px';
+  let s={px:p.x, py:p.y, bx:r.x, by:r.y, h:bh,
+         cx:r.x+((pcDir[0]>0)?0:bw), cy:r.y+((pcDir[1]>0)?0:bh)};   // panel corner facing the anchor
+  if(pcBlend){
+    const b=pcBlend, t=(performance.now()-b.t0)/b.ms;
+    if(!b.d){ b.d={}; Object.keys(s).forEach(function(k){ b.d[k]=b.from[k]-s[k]; }); }
+    if(t>=1){ pcBlend=null; root.classList.remove('gliding'); }
+    else{
+      const left=1-b.ease(Math.max(0,t));
+      Object.keys(s).forEach(function(k){ s[k]+=b.d[k]*left; });
+      if(!pcRaf) pcRaf=requestAnimationFrame(function(){ pcRaf=0; placeCallout(); });
+    }
+  }
+  pcShown=s;
+  box.style.height=(pcBlend && Math.abs(s.h-bh)>.5)?s.h.toFixed(1)+'px':'';
+  root.style.setProperty('--len',Math.hypot(s.cx-s.px,s.cy-s.py).toFixed(1)+'px');
+  line.style.left=s.px+'px'; line.style.top=s.py+'px';
+  line.style.transform='rotate('+(Math.atan2(s.cy-s.py,s.cx-s.px)*180/Math.PI).toFixed(2)+'deg)';
+  target.style.left=s.px+'px'; target.style.top=s.py+'px';
+  dot.style.left=s.cx+'px'; dot.style.top=s.cy+'px';
+  box.style.left=s.bx+'px'; box.style.top=s.by+'px';
   box.style.transformOrigin=((pcDir[0]>0)?'0':'100%')+' '+((pcDir[1]>0)?'0':'100%');
 }
+let pcDirWas=null;
 /* key   - identifies what is being described, so clicking the same thing closes it
    at    - [lat,lng] the line grows from
    d     - {color,title,desc,metaHtml,photo,video,videoTitle}
@@ -2157,50 +2316,89 @@ function placeCallout(){
 window.openCallout=function(key, at, d, opts){
   opts=opts||{};
   const wantPin=!!opts.pinned;
-  clearTimeout(pcHideT);
+  clearTimeout(pcHideT); pcCancelWant();
   if(pcKey===key){                      // already describing this - a click just pins it
-    if(wantPin){ pcPinned=true; pcOpenedAt=Date.now(); }
+    if(wantPin){ pcPinned=true; pcOpenedAt=Date.now(); if(opts.onClose) pcOnClose=opts.onClose; }
     return;
   }
   if(pcPinned && !wantPin) return;      // a pinned callout is not stolen by a passing hover
-  closeCallout();
   const {root,box}=pcEls();
+  const was=pcAnchor||pcGhost;
+  clearTimeout(pcByeT);
+  pcLetGo();
+  pcGhost=null;
   pcKey=key; pcAnchor=opts.snapTo?pcSnap(opts.snapTo,at):at; pcPin=opts.pin||null; pcOnClose=opts.onClose||null; pcPinned=wantPin; pcOpenedAt=Date.now();
+  // near enough to the last one: the panel slides over to the new spot. Otherwise it opens afresh.
+  const slide=!!(was && pcShown && !pcCalm && root.classList.contains('on')
+                 && pcPoint(was).distanceTo(pcPoint(pcAnchor))<560);
   const vid=ytId(d.video);
   root.style.setProperty('--pc',d.color);
-  box.innerHTML=(d.photo?'<img src="'+d.photo+'" alt="">':'')
+  box.style.height=''; box.scrollTop=0;
+  box.innerHTML='<div class="pc-c'+(slide?' swap':'')+'">'
     +'<button class="pc-x" type="button" title="Close">&#10005;</button>'
     +'<div class="pc-in"><div class="pc-t" style="color:'+d.color+'">'+d.title+'</div>'
     +(d.desc?'<div class="pc-d">'+d.desc+'</div>':'')
     +'<div class="pc-m">'+d.metaHtml+'</div>'
-    +(vid?watchBtnHtml(vid,d.videoTitle||d.title):'')+'</div>';
+    +(vid?watchBtnHtml(vid,d.videoTitle||d.title):'')+'</div></div>';
   box.querySelector('.pc-x').addEventListener('click',function(e){ e.stopPropagation(); closeCallout(); });
-  box.addEventListener('click',function(e){ e.stopPropagation(); });
-  const img=box.querySelector('img');   // the photo changes the panel's height when it arrives
-  if(img && !img.complete) img.addEventListener('load',function(){ if(pcKey===key){ pcDir=null; placeCallout(); } });
+  if(d.photo){
+    const img=pcPhoto(d.photo), c=box.firstChild;
+    c.insertBefore(img,c.firstChild);
+    // a photo that was not ready yet changes the panel's height when it arrives
+    if(!img.complete) img.addEventListener('load',function(){
+      if(pcKey!==key) return;
+      box.style.height=''; const h=box.offsetHeight;
+      pcDirWas=pcDir; pcDir=null; pcGlide(180); pcH=h; placeCallout();
+    },{once:true});
+  }
   if(pcPin) pcPin.classList.add('is-open');
   root.classList.toggle('on-pin',!!pcPin);   // a point's pin already fills the middle of the target
-  root.classList.add('on');
-  placeCallout();
-  void root.offsetWidth;                              // let the zero-length line paint first
-  root.classList.add('show');
-  placeCallout();                                     // re-measure once the panel has content
+  root.classList.remove('bye');
+  pcDirWas=slide?pcDir:null; pcDir=null;
+  if(slide){
+    pcH=box.offsetHeight||120;
+    pcGlide(260);
+    root.classList.add('gliding','show'); root.classList.remove('fresh');
+    placeCallout();
+  } else {
+    pcBlend=null; pcShown=null;
+    root.classList.remove('show','gliding');
+    root.classList.add('on','fresh');
+    placeCallout();
+    void root.offsetWidth;                            // let the unrevealed line paint first
+    root.classList.add('show');
+  }
+  refreshLines();
 };
-window.closeCallout=function(){
-  const {root}=pcEls();
-  root.classList.remove('show','on','on-pin');
+/* Hands back whatever the open callout was holding: its pin and its close handler */
+function pcLetGo(){
   if(pcPin) pcPin.classList.remove('is-open');
   const cb=pcOnClose;
-  clearTimeout(pcHideT);
-  pcKey=null; pcAnchor=null; pcPin=null; pcOnClose=null; pcPinned=false; pcDir=null;
+  pcKey=null; pcAnchor=null; pcPin=null; pcOnClose=null; pcPinned=false;
   if(cb) cb();
+}
+window.closeCallout=function(){
+  clearTimeout(pcHideT); pcCancelWant();
+  if(!pcKey) return;
+  const {root,box}=pcEls();
+  pcGhost=pcAnchor;                     // it keeps its place on the map while it fades
+  pcLetGo();
+  root.classList.remove('show','fresh','gliding'); root.classList.add('bye');
+  clearTimeout(pcByeT);
+  pcByeT=setTimeout(function(){
+    root.classList.remove('on','bye','on-pin');
+    pcGhost=null; pcShown=null; pcBlend=null; pcDir=null; box.style.height='';
+  }, pcCalm?0:220);
+  refreshLines();
 };
+window.calloutReanchor=function(at){ if(pcAnchor){ pcAnchor=at; pcGlide(200); placeCallout(); } };
 (function(){
   const e=pcEls();
   [e.box, e.line].forEach(function(el){
     el.addEventListener('mouseenter', calloutHold);
     el.addEventListener('mouseleave', calloutRelease);
   });
+  e.box.addEventListener('click', function(ev){ ev.stopPropagation(); });
   e.line.addEventListener('click', function(ev){ ev.stopPropagation(); pcPinned=true; });
   // A sector's leader line starts where the cursor met the road, and it lies above the pins. When that is
   // right beside a point, the line covered the pin and the sector kept the hover. So while the cursor is
@@ -2219,7 +2417,17 @@ window.closeCallout=function(){
   e.line.addEventListener('mousemove', pinUnder);
 })();
 map.on('move zoom resize', placeCallout);
-map.on('zoomend resize', function(){ pcDir=null; placeCallout(); });   // the route has moved relative to the panel
+map.on('zoomanim', function(e){           // a wheel or button zoom: travel with the map, not after it
+  if(e.noUpdate || !(pcAnchor||pcGhost)) return;
+  pcZoom={center:e.center, zoom:e.zoom};
+  pcGlide(250,pcEaseZoom); placeCallout();
+});
+map.on('zoomend', function(){            // the route has moved relative to the panel
+  pcZoom=null;
+  if(!pcAnchor) return;
+  pcDirWas=pcDir; pcDir=null; pcGlide(220); placeCallout();
+});
+map.on('resize', function(){ pcDir=null; pcBlend=null; placeCallout(); });
 document.addEventListener('keydown', function(e){ if(e.key==='Escape') closeCallout(); });
 function poiDivIcon(key,dim){return L.divIcon({className:'',html:poiPinHtml(key,dim),iconSize:[20,20],iconAnchor:[10,10]});}
 function ytId(url){
@@ -2292,7 +2500,7 @@ function splitTickIcon(a,b){
   return L.divIcon({className:'',html:'<div style="width:20px;height:20px;display:flex;align-items:center;justify-content:center;transform:rotate('+routeAngle(a,b).toFixed(1)+'deg)"><div style="width:3.5px;height:15px;background:#141414;border-radius:1px;box-shadow:0 0 0 1.5px rgba(255,255,255,.95)"></div></div>',iconSize:[20,20],iconAnchor:[10,10]});
 }
 const bounds=L.latLngBounds();
-const isTouch=('ontouchstart' in window)||(navigator.maxTouchPoints>0);
+const isTouch=!window.matchMedia('(hover: hover) and (pointer: fine)').matches;   // a laptop with a touch screen still has a mouse
 let fullCoords=[],cumDist=[0];
 sectors.forEach(sec=>{sec.coords.forEach((c,i)=>{if(i===0&&fullCoords.length>0)return;fullCoords.push(c);});});
 let tDist=0;
@@ -2301,7 +2509,48 @@ for(let i=1;i<fullCoords.length;i++){tDist+=gd(fullCoords[i-1].lat,fullCoords[i-
 
 let selId=null,sLayers={};
 map.on('click',()=>{ if(map._popup) map.closePopup(); if(Date.now()-pcOpenedAt<80) return; closeCallout(); sel(null); });
-function sel(id){selId=id;sectors.forEach((sec,i)=>{const l=sLayers[i];if(!l)return;const on=(id===null||id===i);if(id===i){l.glow.setStyle({weight:10,opacity:1});l.core.setStyle({weight:4,opacity:1});l.glow.bringToFront();l.core.bringToFront();}else{l.glow.setStyle({weight:7.5,opacity:on?0.9:0.3});l.core.setStyle({weight:3,opacity:on?1:0.35});}}); if(window.poiMarkers) window.poiMarkers.forEach(m=>{if(m.bringToFront)m.bringToFront();});}
+function sel(id){
+  selId=id;
+  const l=id===null?null:sLayers[id];
+  if(l){ l.glow.bringToFront(); l.core.bringToFront(); }
+  refreshLines();
+}
+/* ---- Line weights ----
+   One place decides how strong each sector is drawn - picked, hovered, described by the open
+   panel, or stepped back - and the lines ease there. */
+let hotSec=null, lineRaf=0, lineAt=0;
+const lineNow={};
+function lineGoal(i){
+  const lone=stageFocus!==null, picked=(i===selId), lit=picked||i===hotSec||pcKey==='sec'+i, dim=selId!==null&&!lit;
+  return {gw:lit?(lone?12:10):(lone?10:7.5), go:lit?1:(dim?0.3:(lone?1:0.9)), cw:lit?(lone?5:4):(lone?4:3), co:dim?0.35:1};
+}
+function refreshLines(instant){
+  if(traceRestore) return;                 // the draw-in has the lines hidden; it calls back when it is done
+  if(instant||pcCalm){
+    cancelAnimationFrame(lineRaf); lineRaf=0;
+    sectors.forEach(function(s,i){ const l=sLayers[i]; if(l){ lineNow[i]=lineGoal(i); lineDraw(l,lineNow[i]); } });
+    return;
+  }
+  if(!lineRaf){ lineAt=performance.now(); lineRaf=requestAnimationFrame(lineStep); }
+}
+function lineDraw(l,v){ l.glow.setStyle({weight:v.gw,opacity:v.go}); l.core.setStyle({weight:v.cw,opacity:v.co}); }
+function lineStep(){
+  lineRaf=0;
+  const t=performance.now(), k=1-Math.exp(-Math.max(8,t-lineAt)/55); lineAt=t;
+  let busy=false;
+  sectors.forEach(function(s,i){
+    const l=sLayers[i]; if(!l) return;
+    const g=lineGoal(i), v=lineNow[i]||(lineNow[i]={gw:7.5,go:0.9,cw:3,co:1});
+    let moved=false;
+    Object.keys(g).forEach(function(n){
+      const d=g[n]-v[n]; if(!d) return;
+      moved=true;
+      if(Math.abs(d)<0.02) v[n]=g[n]; else { v[n]+=d*k; busy=true; }
+    });
+    if(moved) lineDraw(l,v);
+  });
+  if(busy) lineRaf=requestAnimationFrame(lineStep);
+}
 
 const mkI=h=>L.divIcon({className:'',html:h,iconSize:[18,18],iconAnchor:[9,9]});
 const mkSm=h=>L.divIcon({className:'',html:h,iconSize:[14,14],iconAnchor:[7,7]});
@@ -2362,23 +2611,25 @@ sectors.forEach((sec,si)=>{
   if(!isTouch){
     // The line is anchored where the cursor entered the road and stays put while you
     // read it - following the cursor would drag the panel around under your eyes.
+    let where=null;
     hit.on('mouseover',e=>{
-      if(selId!==si){glow.setStyle({weight:10,opacity:1});core.setStyle({weight:4});}
-      calloutHold();
-      openCallout('sec'+si, e.latlng || core.getBounds().getCenter(), secData, {snapTo:core});
+      hotSec=si; refreshLines(); where=e.latlng;
+      calloutHover('sec'+si, function(){ openCallout('sec'+si, where || core.getBounds().getCenter(), secData, {snapTo:core}); });
     });
+    hit.on('mousemove',e=>{ where=e.latlng; });      // the panel opens where the cursor is by then
     hit.on('mouseout',()=>{
-      if(selId!==si){glow.setStyle({weight:7.5,opacity:(selId===null)?0.9:0.3});core.setStyle({weight:3});}
+      if(hotSec===si) hotSec=null;
+      refreshLines();
       calloutRelease();
     });
   }
   hit.on('click',e=>{
     stopMapClick(e);
     if(calloutKey()==='sec'+si && calloutPinned()){ closeCallout(); return; }
-    sel(si);
-    if(!isTouch) fitInFrame(core.getBounds());
     openCallout('sec'+si, e.latlng || core.getBounds().getCenter(), secData,
                 {pinned:true, snapTo:core, onClose:function(){ sel(null); }});
+    sel(si);                 // after the panel: closing the previous one clears its own pick
+    if(!isTouch) flyInFrame(core.getBounds(),{duration:.7,easeLinearity:.25,animate:!pcCalm});
   });
   if(!sec.__isStageStart&&ll.length>1){
     const tick=L.marker(ll[0],{icon:splitTickIcon(ll[0],ll[Math.min(3,ll.length-1)]),interactive:false,zIndexOffset:600}).addTo(map);
@@ -2405,7 +2656,7 @@ pois.forEach((poi,pi)=>{
   window.poiData[pi]=poiData;
   const poiPin=()=>{ const el=mk.getElement(); return el?el.querySelector('.poi-pin'):null; };
   if(!isTouch){
-    mk.on(\'mouseover\',function(){ calloutHold(); openCallout('poi'+pi,[poi.lat,poi.lng],poiData,{pin:poiPin()}); });
+    mk.on(\'mouseover\',function(){ calloutHover('poi'+pi, function(){ openCallout('poi'+pi,[poi.lat,poi.lng],poiData,{pin:poiPin()}); }, true); });
     mk.on(\'mouseout\', calloutRelease);
   }
   mk.on(\'click\',function(e){
@@ -2429,12 +2680,23 @@ function stackIconHtml(key,n){
     +'<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="'+ic.color+'" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="color:'+ic.color+'">'+ic.path+'</svg>'
     +'<span class="poi-count">'+n+'</span></div>';
 }
-function collapseFan(){
+function collapseFan(now){                 // now: the map is moving, so there is no time to fade
   clearTimeout(fanHideT);
   if(!fanGroup) return;
+  const open=fanGroup.find(function(pi){ return calloutKey()==='poi'+pi; });
   fanGroup=null; fanSticky=false;
   const root=document.getElementById('poi-fan');
-  if(root){ root.innerHTML=''; root.classList.remove('on'); }
+  if(root){
+    const old=Array.from(root.children).filter(function(c){ return !c.classList.contains('pf-ghost'); });
+    if(now||pcCalm) root.innerHTML='';
+    else{
+      const g=document.createElement('div'); g.className='pf-ghost';
+      old.forEach(function(c){ g.appendChild(c); });
+      root.appendChild(g);
+      setTimeout(function(){ g.remove(); },170);
+    }
+  }
+  if(open!==undefined) calloutReanchor([pois[open].lat,pois[open].lng]);   // its fanned pin is gone: point at the real spot
 }
 function fanHasCallout(){
   const k=calloutKey();
@@ -2482,7 +2744,7 @@ function expandFan(group, sticky){
       window.openPoiCallout(pi, pin.querySelector('.poi-pin'), true, at);
     });
     if(!isTouch){
-      pin.addEventListener('mouseenter',function(){ fanHold(); calloutHold(); window.openPoiCallout(pi, pin.querySelector('.poi-pin'), false, at); });
+      pin.addEventListener('mouseenter',function(){ fanHold(); calloutHover('poi'+pi, function(){ window.openPoiCallout(pi, pin.querySelector('.poi-pin'), false, at); }, true); });
       pin.addEventListener('mouseleave',function(){ calloutRelease(); fanRelease(); });
     }
     root.appendChild(pin);
@@ -2490,7 +2752,7 @@ function expandFan(group, sticky){
   root.classList.add('on');
 }
 function restackPoints(){
-  collapseFan();
+  collapseFan(true);
   stackMarkers.forEach(function(m){ if(map.hasLayer(m)) map.removeLayer(m); });
   stackMarkers=[];
   const vis=[];
@@ -2538,7 +2800,7 @@ function restackPoints(){
   });
 }
 map.on('zoomend', restackPoints);
-map.on('movestart zoomstart move', collapseFan);   // move as well: an inertia glide sends no movestart
+map.on('movestart zoomstart move', function(){ collapseFan(true); });   // move as well: an inertia glide sends no movestart
 document.addEventListener('keydown', function(e){ if(e.key==='Escape') collapseFan(); });
 
 /* Which stage a point belongs to is not written in the data, so it is taken to be the stage
@@ -2594,7 +2856,7 @@ const traceRenderer=L.svg({pane:'overlayPane'});
 let traceLayers=null, traceRestore=null, traceTimer=0;
 function traceClear(){
   clearTimeout(traceTimer);
-  if(traceRestore){ traceRestore(); traceRestore=null; }
+  if(traceRestore){ traceRestore=null; refreshLines(true); }
   if(traceLayers){ traceLayers.forEach(function(l){ if(map.hasLayer(l)) map.removeLayer(l); }); traceLayers=null; }
 }
 function traceStage(gIdx){
@@ -2603,8 +2865,9 @@ function traceStage(gIdx){
   if(!g||g.coords.length<2) return;
   if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const layers=stageLayerGroups[gIdx]||[];
+  cancelAnimationFrame(lineRaf); lineRaf=0;
   layers.forEach(function(l){ l.core.setStyle({opacity:0}); l.glow.setStyle({opacity:0}); });
-  traceRestore=function(){ layers.forEach(function(l){ l.core.setStyle({opacity:1}); l.glow.setStyle({opacity:1}); }); };
+  traceRestore=true;
   const glow=L.polyline(g.coords,{renderer:traceRenderer,color:g.color,weight:10,opacity:.95,lineCap:'round',lineJoin:'round',interactive:false}).addTo(map);
   const core=L.polyline(g.coords,{renderer:traceRenderer,color:'#fff',weight:4,opacity:1,lineCap:'round',lineJoin:'round',interactive:false}).addTo(map);
   traceLayers=[glow,core];
@@ -2719,6 +2982,7 @@ if(stageGroups.length>1){
   const setActive=(idx)=>{
     userTookOver=true;
     traceClear();
+    closeCallout(); hotSec=null;      // the panel belonged to the view being left
     stageFocus=(idx===null?null:idx);
     layoutStageLabels();
     if(window.__pointsForStage) window.__pointsForStage(stageFocus);
@@ -2735,8 +2999,6 @@ if(stageGroups.length>1){
           if(!map.hasLayer(glow)) glow.addTo(map);
           if(!map.hasLayer(core)) core.addTo(map);
           if(hit && !map.hasLayer(hit)) hit.addTo(map);
-          core.setStyle({weight:idx===null?3:4,opacity:1});
-          glow.setStyle({weight:idx===null?7.5:10,opacity:idx===null?0.9:1});
         } else {
           if(map.hasLayer(core)) map.removeLayer(core);
           if(map.hasLayer(glow)) map.removeLayer(glow);
@@ -2749,6 +3011,7 @@ if(stageGroups.length>1){
         else if(map.hasLayer(m)) map.removeLayer(m);
       });
     });
+    refreshLines(true);
     if(idx===null){
       swapInfo({title:${jsonForScript(stageHeading)},facts:'<span class="fact">'+stageMeta.distance+' km</span><span class="fact surface">'+stageGroups.length+' stages</span>'},
                function(){ flyInFrame(bounds,{duration:1.1,easeLinearity:0.25}); });

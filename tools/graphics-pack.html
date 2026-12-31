@@ -498,12 +498,22 @@
       </div>
       <div data-pro="schedule">
         <div class="grid2">
+          <div style="grid-column:1/-1"><label>List style</label><select data-p="listStyle"><option value="cells">Game-screen cells</option><option value="plate">Announcement (white day plate, plain list)</option></select></div>
+          <div class="schPlate"><label>Label <small>(small, in the accent colour)</small></label><input data-p="kicker" placeholder="Itinerary"></div>
+          <div class="schPlate"><label>Flag <small>(auto = from the event name)</small></label><select data-p="flag" class="flagSel"></select></div>
+          <div class="schPlate"><label>Caption left <small>(the event)</small></label><input data-p="above" placeholder="Safari Rally Kenya"></div>
+          <div class="schPlate"><label>Caption right <small>(after the rule)</small></label><input data-p="team" placeholder="2027"></div>
+          <div class="schPlate"><label>Plate, small line <small>(empty = the Day of the rows)</small></label><input data-p="plTop" placeholder="19 March"></div>
+          <div class="schPlate"><label>Plate, big line <small>(empty = the title)</small></label><input data-p="plBig" placeholder="Friday"></div>
+          <div class="schPlate checks" style="grid-column:1/-1"><label><input type="checkbox" data-p="facts">Number of stages and total km beside the plate (counted from the rows)</label></div>
+          <div><label>Event logo <small>(PNG with no background)</small></label><div style="display:flex;gap:4px"><input type="file" data-slot="0" accept="image/*"><button type="button" data-slotdel="0">✕</button></div></div>
+          <div><label>Logo size</label><input type="range" data-p="logoSize" min="40" max="250"></div>
           <div style="grid-column:1/-1"><label>Heading over the list <small>(optional; the Clean look uses the title when this is empty)</small></label><input data-p="head" placeholder="Weekend schedule"></div>
-          <div><label>Day bar colour</label><select data-p="dayStyle"><option value="gold">Gold</option><option value="strip">Theme strip</option><option value="dark">Dark</option><option value="red">Red</option><option value="white">White</option></select></div>
+          <div><label>Day bar colour <small>(cells)</small></label><select data-p="dayStyle"><option value="gold">Gold</option><option value="strip">Theme strip</option><option value="dark">Dark</option><option value="red">Red</option><option value="white">White</option></select></div>
           <div><label>Size</label><input type="range" data-p="size" min="60" max="140"></div>
           <div><label>Shade over the picture</label><input type="range" data-p="fade" min="0" max="95"></div>
         </div>
-        <div class="note">Rows are Day | Time | Session or stage | Detail (km, TV channel…). Type the day only on its first row: it carries down until it changes, and each new day gets its own bar. Up to 20 rows; a long itinerary splits into two columns by itself. The highlighted row turns gold.</div>
+        <div class="note">Rows are Day | Time | Session or stage | Detail (km, TV channel…). Type the day only on its first row: it carries down until it changes, and each new day gets its own bar. In the Announcement style a stage number (SS1) goes in its own column, words in brackets at the end, like (Live TV), become a small tag, and service, regroup and similar rows get a grey bar. Up to 20 rows; a long itinerary splits into two columns by itself. The highlighted row turns gold.</div>
       </div>
       <div data-pro="live">
         <div class="grid2">
@@ -571,13 +581,18 @@
       </div>
       <div data-pro="stagemap">
         <div class="grid2">
-          <div style="grid-column:1/-1"><label>Stage route <small>(GPX, KML or GeoJSON; or drop the file on the preview)</small></label><div style="display:flex;gap:4px"><input type="file" data-track accept=".gpx,.kml,.geojson,.json"><button type="button" id="smClear" title="Remove the route">✕</button></div><div class="note" id="smInfo" style="margin-top:3px"></div></div>
+          <div style="grid-column:1/-1"><label>Stage route <small>(GPX, KML, GeoJSON or a Rally Stage Studio project; or drop the file on the preview)</small></label><div style="display:flex;gap:4px"><input type="file" data-track accept=".gpx,.kml,.geojson,.json"><button type="button" id="smClear" title="Remove the route">✕</button></div><div class="note" id="smInfo" style="margin-top:3px"></div></div>
+          <div id="smPickBox" style="grid-column:1/-1" hidden><label>Stage in the file</label><select id="smPick"></select></div>
           <div><label>Caption</label><input data-p="caption"></div>
           <div><label>Stage name</label><input data-p="name"></div>
           <div style="grid-column:1/-1"><label>Pills <small>(comma-separated; the first is orange; {km} = the route's length)</small></label><input data-p="pills"></div>
+          <div class="w4Only" style="grid-column:1/-1"><label>Sections <small>(one per line: 0-5.1 | Name; leave empty for none)</small></label><textarea data-p="secs" rows="4"></textarea></div>
+          <div class="w4Only"><label>Title</label><select data-p="head"><option value="panel">Silver panel</option><option value="big">Big title on the map</option></select></div>
+          <div class="w4Only"><label>&nbsp;</label><label><input type="checkbox" data-p="alt">Altitude</label></div>
+          <div class="w4Only" style="grid-column:1/-1"><label>Places on the map <small>(one per line: Monaco, 43.731, 7.425)</small></label><textarea data-p="places" rows="2"></textarea></div>
           <div><label>Big footer line</label><input data-p="big"></div>
           <div><label>Small footer line</label><input data-p="foot"></div>
-          <div><label>Map look</label><select data-p="style"><option value="navy">Navy (Meet the Stages)</option><option value="satellite">Satellite</option><option value="dark">Dark grey</option></select></div>
+          <div><label>Map look</label><select data-p="style"><option value="wrc4">WRC 4 (black map, silver panels)</option><option value="navy">Navy (Meet the Stages)</option><option value="satellite">Satellite</option><option value="dark">Dark grey</option></select></div>
           <div><label>Route colour</label><input type="color" data-p="route"></div>
           <div><label>Map zoom</label><input type="range" data-p="zoom" min="-3" max="3" step="0.05"><input type="hidden" data-p="mx"><input type="hidden" data-p="my"></div>
           <div><label>&nbsp;</label><label><input type="checkbox" data-p="markers">Start and finish markers</label></div>
@@ -1240,7 +1255,7 @@ const MODES = {
   // the weekend timetable (F1 / MotoGP "schedule", the WRC itinerary): day bars, time, session, detail
   schedule: {
     label:'Schedule / itinerary', title:'Schedule', foot:'Powerslide Media', rally:'Rally Japan', theme:'siteDark', file:'wrc_schedule',
-    show:{flag:false,badge:false,move:false}, labels:false, rightCell:true, rightLabel:'Footer right', quote:true, pro:'schedule', proLabel:'Schedule', allRows:true, hlOk:true,
+    show:{flag:false,badge:false,move:false}, labels:false, rightCell:true, rightLabel:'Footer right', quote:true, pro:'schedule', proLabel:'Schedule', slots:1, allRows:true, hlOk:true,
     fields:[['pos','Day'],['a','Time'],['name','Session / stage'],['b','Detail']], fieldW:{pos:'100px',a:'70px',b:'96px'}, right:[], bulk:['pos','a','name','b'],
     paste:'Day | Time | Session or stage | Detail\nThursday | 09:01 | Shakedown | 2.75 km\nFriday | 08:05 | SS1 Forest 1 | 23.28 km'
   },
@@ -2265,7 +2280,7 @@ function render(ctx,st){
   if(head){
     let ts=Math.round(66*Math.min(L.hs,1.5));
     {const bb=st.brand||{},tg=(bb.tag||'').trim()&&(bb.tagPos||'header')==='header'?proChip(ctx,bb.tag,0,0,Math.round(46*L.rowH/62),'red',T,'left',{dry:true,dot:bb.tagStyle==='live'})+Math.round(30*L.rowH/62):0;
-      const room=(tg?XR-tg:W-40)-515;while(ts>30&&textW(st.title,ts)>room)ts--;}   // the title shrinks to fit, leaving room for a tag in the header
+      const sl=schedLogoBox(st),room=(tg?XR-tg:sl?sl.x-30:W-40)-515;while(ts>30&&textW(st.title,ts)>room)ts--;}   // the title shrinks to fit, leaving room for a tag in the header
     measureCtx.font=`700 ${ts}px "WRC Clean"`;const capH=measureCtx.measureText('H').actualBoundingBoxAscent;   // capitals centred on the logo (or the band), so descenders don't shift it
     const tb=Math.round((logoMid??L.topBot/2)+capH/2);xfB(ctx,'title','Title',515,Math.round(tb-capH*1.05),Math.max(1,textW(st.title||'',ts)),Math.round(capH*1.35));
     drawGlitchTitle(ctx,st.title||'',515,tb,ts,((((st.xf||{})[FMT]||{}).title||{}).col)||tk(T,'glitchInk'),tk(T,'speck'));xfE(ctx);
@@ -2658,7 +2673,7 @@ const BRAND_DEFAULT={handle:'',site:'',signoff:'off',tag:'',tagStyle:'red',tagPo
 const TAG_STYLES={red:'Red',live:'Live (red with a dot)',gold:'Gold',strip:'Theme strip',dark:'Dark',white:'White',blue:'Blue',green:'Green',accent:'Brand accent'};
 function readBrand(){const o={};document.querySelectorAll('#brandUI [data-b]').forEach(e=>{o[e.dataset.b]=e.type==='checkbox'?e.checked:e.type==='range'?+e.value:e.value;});return o;}
 function loadBrand(b){b={...BRAND_DEFAULT,...(b||{})};document.querySelectorAll('#brandUI [data-b]').forEach(e=>{const v=b[e.dataset.b];if(e.type==='checkbox')e.checked=!!v;else if(v!==undefined)e.value=v;});brandUI();}
-function smInfo(){const e=$('smInfo');if(!e)return;const t=STAGE.track;e.textContent=t&&t.length>1?`Route: ${t.length} points · ${trackKm(t).toFixed(2)} km`:'No route loaded yet.';}
+function smInfo(){const e=$('smInfo');if(!e)return;const t=STAGE.track;if(STAGE.all&&STAGE.pick==='all'){e.textContent=`${STAGE.all.length} stages in the file, all shown.`;return;}e.textContent=t&&t.length>1?`Route: ${t.length} points · ${trackKm(t).toFixed(2)} km`:'No route loaded yet.';}
 function lookUI(){const c=!!MODES[MODE].quote&&$('look').value==='clean';document.querySelectorAll('.classicOnly').forEach(e=>e.classList.toggle('lookHide',c));}
 function brandUI(){const b=readBrand();
   document.querySelectorAll('#brandUI .bAcc').forEach(e=>e.hidden=!b.accentOn);
@@ -2736,7 +2751,7 @@ function drawGuides(ctx){
 const PRO_DEFAULT={
   preview:{round:'Round 14 of 14',flag:'',name:'Rally Japan',dates:'6 – 9 November',place:'Toyota City',count:'',countLbl:'Days to go',pos:'bottom',align:'left',size:150,fade:65,facts:'cells'},
   h2h:{kicker:'Season so far',aName:'Elfyn Evans',aFlag:'',aBadge:'toyota',bName:'Sébastien Ogier',bFlag:'',bBadge:'toyota',bars:true,teamBars:false,size:44,fade:55},
-  schedule:{head:'',dayStyle:'gold',size:100,fade:60},
+  schedule:{head:'',dayStyle:'gold',size:100,fade:60,listStyle:'cells',kicker:'Itinerary',flag:'',above:'',team:'',plTop:'',plBig:'',facts:true,logoSize:100},
   bars:{barCol:'team'},
   live:{stage:'SS7 · Forest 2',kicker:'Stage winner',leader:'Rally leader: Elfyn Evans +4.2',pos:'left',vpos:'bottom',size:100,fade:65},
   calendar:{head:'',winners:true,fade:55,c1:'#8a1c1c',c2:'#1c4f8a',c3:'#6b4a1c',c4:'#2d6b2d',c5:'#5a2d6b',r1:'',r2:'',r3:'',r4:'',r5:'',n1:'',n2:'',n3:'',n4:'',n5:'',notes:''},
@@ -2746,7 +2761,7 @@ const PRO_DEFAULT={
   behind:{left:'Tandalò',right:'2026',word:'Loubet',line:'Is back',width:84,top:6,wordH:62,ls:3,lineH:11,lineLs:2,gap:2,barOn:true,barCol:'#4b3a12',barAlpha:90,ink:'#e6d3a3',wordCol:'#ffffff',lineCol:'#e6d3a3',caps:true,cutShadow:false,fade:0,logoSize:100},
   road:{head:'Sweeping the road',sub:'Friday · Rally Italia Sardegna 2017–25 · s/km vs own pace',slowerLeft:true,fade:60},
   weather:{head:'Weekend weather',sub:'Olbia',fade:55},
-  stagemap:{caption:'Rally Italia Sardegna • 2026',name:'SS3 Monte Lerno',pills:'SS3, {km}, Gravel',big:'Friday · 09:05',foot:'Every stage, every corner: powerslideblog.com',style:'navy',route:'#fe4d02',markers:true,zoom:0,mx:0,my:0},
+  stagemap:{caption:'Rally Italia Sardegna • 2026',name:'SS3 Monte Lerno',pills:'SS3, {km}, Gravel',big:'Friday · 09:05',foot:'Every stage, every corner: powerslideblog.com',style:'navy',route:'#fe4d02',markers:true,secs:'',head:'panel',alt:true,places:'',zoom:0,mx:0,my:0},
   poll:{kicker:'Your prediction',question:'Who wins Rally Japan?',zone:'bottom',fade:45},
   signing:{kicker:'Confirmed',above:'2027 season',first:'Elfyn',last:'Evans',flag:'',badge:'toyota',num:'33',team:'Toyota Gazoo Racing WRT',line:'',slab:'brand',slabCol:'#1d3a8a',bigNum:'outline',table:'strip',side:'left',vpos:'bottom',size:100,fade:70},
   milestone:{kicker:'Milestone',num:'100',suffix:'th',label:'WRC starts',name:'Elfyn Evans',flag:'',badge:'toyota',line:'Rally Japan 2026',side:'left',vpos:'center',numStyle:'gold',size:100,fade:65}
@@ -2754,9 +2769,10 @@ const PRO_DEFAULT={
 let PRO_RECTS=[],SLOT_RECTS=[],PRO_OFF={},PRO_CROP=[],SLOT_LOAD=0;
 const SLOT_IMG=[];
 const slotKey=(i,m=MODE)=>'slot_'+m+'_'+i;
+function schedUI(){const e=document.querySelector('#proUI [data-pro="schedule"] [data-p="listStyle"]');document.querySelectorAll('#proUI .schPlate').forEach(d=>d.style.display=e.value==='plate'?'':'none');}
 function readPro(){const M=MODES[MODE],o={};if(!M.pro)return null;
   document.querySelectorAll(`#proUI [data-pro="${M.pro}"] [data-p]`).forEach(e=>{o[e.dataset.p]=e.type==='checkbox'?e.checked:e.type==='range'?+e.value:e.value;});return o;}
-function loadPro(name,p){document.querySelectorAll(`#proUI [data-pro="${name}"] [data-p]`).forEach(e=>{const v=p[e.dataset.p];if(e.type==='checkbox')e.checked=!!v;else e.value=v??'';});}
+function loadPro(name,p){document.querySelectorAll(`#proUI [data-pro="${name}"] [data-p]`).forEach(e=>{const v=p[e.dataset.p];if(e.type==='checkbox')e.checked=!!v;else e.value=v??'';});if(name==='schedule')schedUI();}
 async function loadSlotImgs(){
   const m=MODE,n=MODES[m].slots||0,tok=++SLOT_LOAD;SLOT_IMG.length=0;
   for(let i=0;i<n;i++){const d=await getIdb(slotKey(i,m));if(tok!==SLOT_LOAD)return;SLOT_IMG[i]=d?await loadImg(d).catch(()=>null):null;}
@@ -2977,6 +2993,74 @@ function drawSchedule(ctx,st,T){
       y+=rh+g;
     });
   });
+  xfE(ctx);
+}
+
+// the event's own logo: top left of the picture in the Clean look, at the right of the header band otherwise
+function schedLogoBox(st){
+  const im=SLOT_IMG[0];if(!im||MODES[st.mode].pro!=='schedule')return null;const k=L.rowH/62,s=((st.pro||{}).logoSize||100)/100,ar=im.width/im.height,q=Math.min(1.4,Math.sqrt(ar/2.1));   // about the same area whatever its shape
+  if(CLEAN||!st.quote.showHead){const w=220*k*s*q;return {im,x:PX0()+Math.round(33*k),y:(CLEAN?L.frame[0]:L.panel[0])+Math.round(20*k),w,h:w/ar};}
+  const hb=Math.min(L.topBot-(FMT==='story'?333:0),200),h=hb*.72*s,w=h*ar;return {im,x:XR-w,y:L.topBot-(hb+h)/2,w,h};
+}
+function drawSchedLogo(ctx,st){
+  const b=schedLogoBox(st);if(!b)return;const {im,x,y,w,h}=b,k=L.rowH/62;
+  xfB(ctx,'schedLogo','Event logo',x,y,w,h);ctx.save();ctx.imageSmoothingQuality='high';ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=16*k;ctx.shadowOffsetY=4*k;ctx.drawImage(im,x,y,w,h);ctx.restore();xfE(ctx);
+}
+// the itinerary in the look of the driver announcement: label, caption line with the flag, the day on a white slanted
+// plate with the stage count and km beside it, then a plain list. Everything is laid out in units of u (4:5 at 100% = 1)
+const SCH_BREAK=/\b(service|flexi|regroup|refuel|parc|start|finish|podium|ceremony|break|lunch|press|scrutineering)\b/i;
+function drawSchedPlate(ctx,st,T){
+  const sc={...PRO_DEFAULT.schedule,...(st.pro||{})},[p0,p1]=L.panel,k=L.rowH/62,acc=accentOf(T),GR='rgba(255,255,255,.62)',tall=FMT==='ig'||FMT==='story';
+  const x0=X0,bw=Math.round((XR-X0)*(tall?1:.66)),x1=x0+bw,up=t=>(t||'').trim().toLocaleUpperCase();
+  let day=null;const days=[],items=[];
+  st.rows.forEach((r,i)=>{if(!(r.name||r.a||r.b||r.pos))return;const d=(r.pos||'').trim();if(d&&d!==day){day=d;days.push(d);items.push({day:d});}
+    if(!(r.name||r.a||r.b))return;
+    let n=(r.name||'').trim(),code='',tag='';const c=n.match(/^(SSS?\s?\d+(?:\s?[\/&-]\s?\d+)?|SD)\b[\s:.-]*/i);if(c&&c[0].length<n.length){code=c[1].replace(/\s/g,'').toUpperCase();n=n.slice(c[0].length);}
+    const g=n.match(/^(.+?)\s*\(([^()]+)\)$/);if(g){n=g[1];tag=up(g[2]);}
+    items.push({n,code,tag,brk:!code&&SCH_BREAK.test(n),t:(r.a||'').trim(),d:(r.b||'').trim(),hl:i===st.hl});});
+  const list=days.length>1?items:items.filter(t=>!t.day),stages=items.filter(t=>t.code&&t.code!=='SD');
+  const kick=up(sc.kicker),above=up(sc.above),team=up(sc.team),big=up(sc.plBig)||up(st.title),small=(sc.plTop||'').trim()||(days.length===1?days[0]:'');
+  const fl=sc.flag==='-'?'':FLAGS[sc.flag]?sc.flag:rallyFlag(sc.above||st.rally||'');
+  const km=stages.reduce((a,t)=>{const m=t.d.match(/^([\d.,]+)\s*km$/i);return a+(m?parseFloat(m[1].replace(',','.')):0);},0),facts=sc.facts&&stages.length?[['STAGES',String(stages.length)],...(km?[['DISTANCE',km.toFixed(2)+' km']]:[])]:[];
+  // heights at u=1, then u from the size slider, reduced until the block fits
+  const hK=kick?62:0,hC=above||team||fl?60:0,hP=big&&small?250:big?186:small?120:0,hL=list.length*76,tot=hK+hC+hP+(hP?26:0)+hL;
+  if(!tot)return;
+  const u=Math.min(k/1.5*(sc.size||100)/100,(p1-p0-Math.round(26*k))/tot),R=v=>Math.round(v*u);
+  const by=p1-Math.round(11*k),top=by-Math.round(tot*u);
+  // shade: from the bottom up past the block, and a light one behind the logos at the top
+  const s0=CLEAN?0:p0,s1=CLEAN?H:p1,a=Math.min(1,(sc.fade||0)/60),px0=PX0(),pw=PX1()-px0,span=s1-top+R(330),at=y=>Math.min(1,Math.max(0,(s1-y)/span));
+  if(a>0){ctx.save();ctx.beginPath();ctx.rect(px0,s0,pw,s1-s0);ctx.clip();let g=ctx.createLinearGradient(0,s1,0,s1-span);
+    g.addColorStop(0,`rgba(${SHADE_RGB},${.97*a})`);g.addColorStop(at(top+R(hK+hC+hP)),`rgba(${SHADE_RGB},${.88*a})`);g.addColorStop(at(top),`rgba(${SHADE_RGB},${.66*a})`);g.addColorStop(1,`rgba(${SHADE_RGB},0)`);ctx.fillStyle=g;ctx.fillRect(px0,s0,pw,s1-s0);
+    if(CLEAN){const e=(L.frame?L.frame[0]:0)+Math.round(347*k);g=ctx.createLinearGradient(0,0,0,e);g.addColorStop(0,`rgba(${SHADE_RGB},${.5*a})`);g.addColorStop(1,`rgba(${SHADE_RGB},0)`);ctx.fillStyle=g;ctx.fillRect(0,0,W,e);}
+    ctx.restore();}
+  xfB(ctx,'schedPlate','Itinerary block',x0,top,bw,by-top);let y=top;
+  if(kick){const z=R(38),w=R(70)+twOf(kick,z,700,R(7));xfB(ctx,'schKick','Label',x0,y,w,R(30));ctx.fillStyle=acc;ctx.fillRect(x0,y+R(10),R(52),Math.max(2,R(7)));proText(ctx,kick,x0+R(70),y+R(28),z,{ink:acc,ls:R(7)});xfE(ctx);y+=R(hK);}
+  if(hC){let z=R(36),ls=R(6);const fw=fl?Math.round(R(46)*MINI_TR)+R(16):0,rule=above&&team?R(138):0,cw=()=>fw+twOf(above,z,700,ls)+rule+twOf(team,z,700,ls);while(z>12&&cw()>bw)z--;
+    xfB(ctx,'schCap','Caption line',x0,y-R(10),cw(),R(46));let cx=x0;if(fl){miniFlag(ctx,fl,cx,y-R(10),R(46),T);cx+=fw;}
+    proText(ctx,above,cx,y+R(26),z,{ls});cx+=twOf(above,z,700,ls);
+    if(rule){ctx.fillStyle='rgba(255,255,255,.85)';ctx.fillRect(cx+R(24),y+R(12),R(90),Math.max(2,R(3)));cx+=rule;}proText(ctx,team,cx,y+R(26),z,{ls});xfE(ctx);y+=R(hC);}
+  if(hP){
+    const zb=R(44),zl=R(28),fw=facts.length?Math.max(...facts.map(f=>Math.max(twOf(f[1],zb),twOf(f[0],zl,700,R(4))))):0,room=bw-(fw?fw+R(110):R(100));
+    let lz=big?R(170):0,fz=small?R(74):0;while(lz>16&&twOf(big,lz)>room)lz--;while(fz>12&&twOf(small,fz,400)>room)fz--;
+    const h=R(hP),nw=Math.max(twOf(big,lz),twOf(small,fz,400)),xa=px0,xb=x0+nw+R(44);
+    xfB(ctx,'schName','Day plate',xa,y,xb-xa,h);ctx.save();ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=24*u;slabPath(ctx,xa,xb,y,h,R(54),'left');ctx.fillStyle='#f4f4f2';ctx.fill();ctx.restore();
+    proText(ctx,small,x0,y+R(82),fz,{w:400,ink:'#141416',shadow:false});proText(ctx,big,x0,y+h-R(28),lz,{ink:'#141416',shadow:false});xfE(ctx);
+    if(fw){const fx=x1-fw,fh=facts.length*106,f0=y+Math.round((h-R(fh-20))/2);xfB(ctx,'schFacts','Stages and distance',fx-R(26),f0-R(4),fw+R(26),R(fh-12));
+      ctx.fillStyle='rgba(255,255,255,.35)';ctx.fillRect(fx-R(26),f0-R(4),Math.max(1,R(2)),R(fh-12));
+      facts.forEach(([l,v],i)=>{const yy=f0+R(i*106+22);proText(ctx,l,fx,yy,zl,{ink:GR,ls:R(4)});proText(ctx,v,fx,yy+R(48),zb);});xfE(ctx);}
+    y+=h+R(26);}
+  if(list.length){
+    const rh=76*u,line=Math.max(1,R(2)),tw=Math.max(0,...list.map(t=>twOf(t.t,R(48)))),dw=Math.max(0,...list.map(t=>twOf(t.d,R(38),400))),cw=Math.max(0,...list.map(t=>twOf(t.code,R(40)))),cx=x0+(cw?Math.max(R(130),cw+R(24)):0),dr=x1-(tw?Math.max(R(190),tw+R(50)):0),nr=dr-(dw?dw+R(24):0);
+    xfB(ctx,'schList','List',x0,y,bw,Math.round(list.length*rh));
+    list.forEach((t,i)=>{const yy=Math.round(y+i*rh),m=yy+rh/2+2*u,nx=list[i+1],o={base:'middle',shadow:false},ink=t.hl?acc:'#ffffff';
+      if(t.day){proText(ctx,up(t.day),x0,m,R(34),{...o,ink:acc,ls:R(5)});return;}
+      if(t.brk){ctx.fillStyle='rgba(255,255,255,.12)';const b0=Math.max(PX0(),x0-R(16)),b1=Math.min(PX1(),x1+R(16));ctx.fillRect(b0,yy+R(5),b1-b0,Math.round(rh)-R(10));}
+      else if(nx&&!nx.brk&&!nx.day){ctx.fillStyle='rgba(255,255,255,.16)';ctx.fillRect(x0,yy+Math.round(rh)-line,bw,line);}
+      const lx=t.brk?x0:cx,w=t.brk?400:700;let z=R(t.brk?40:46),tz=R(26);const full=()=>twOf(t.n,z,w)+(t.tag?R(24)+twOf(t.tag,tz,700,R(3)):0);while(z>10&&full()>nr-lx){z--;tz=Math.min(tz,Math.round(z*.6));}
+      proText(ctx,t.code,x0,m,R(40),{...o,ink:t.hl?acc:GR});proText(ctx,t.n,lx,m,z,{...o,w,ink});
+      if(t.tag)proText(ctx,t.tag,lx+twOf(t.n,z,w)+R(24),m+R(3),tz,{...o,ink:t.hl?acc:GR,ls:R(3)});
+      proText(ctx,t.d,dr,m,R(38),{...o,w:400,align:'right',ink:t.hl?acc:'rgba(255,255,255,.85)'});proText(ctx,t.t,x1,m,R(48),{...o,align:'right',ink});});
+    xfE(ctx);}
   xfE(ctx);
 }
 
@@ -3299,7 +3383,8 @@ function drawWeather(ctx,st,T){
 
 // stage map in the Meet the Stages look: Esri satellite imagery through Rally Stage Studio's navy matrix, the route in
 // orange, the dark card with the orange bar (caption, stage name, pills) and the footer lines
-const STAGE={track:null};
+const STAGE={track:null,all:null,pick:'all',ele:null};   // all: every stage of a rally file; pick: the one shown, or 'all'
+const smTracks=()=>STAGE.all&&STAGE.pick==='all'?STAGE.all.map(s=>s.pts):STAGE.track&&STAGE.track.length>1?[STAGE.track]:[];
 const TILE={};let TILE_N=0,TILE_T=0;
 const MAPC={key:'',c:null};
 const MAP_NAVY=[0.237,0.467,0.087,0,-0.007, 0.245,0.481,0.090,0,0.018, 0.273,0.536,0.100,0,0.109];
@@ -3330,7 +3415,7 @@ function parseTrack(text,name){
 }
 function stageMap(sm,area,scale,fit){
   fit=fit||{x:area.x+area.w*.19,y:area.y+area.h*.29,w:area.w*.7,h:area.h*.56};
-  const tr=STAGE.track,zoom=+sm.zoom||0,mx=+sm.mx||0,my=+sm.my||0;
+  const tr=smTracks().flat(),zoom=+sm.zoom||0,mx=+sm.mx||0,my=+sm.my||0;
   let cx=merc(37.98,23.73,0)[0],cy=merc(37.98,23.73,0)[1],zf=10;   // no route yet: Athens
   if(tr&&tr.length>1){const p=tr.map(([a,b])=>merc(a,b,0)),xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);
     const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
@@ -3359,12 +3444,180 @@ async function mapPrefetch(fmt,scale){
     if(!Object.values(TILE).includes('loading'))return;await new Promise(r=>setTimeout(r,150));
   }
 }
+// the road length shown by {km}: the stage, or every stage once (without the shakedown) on the rally view
+const stKm=s=>s.km||trackKm(s.pts);
+function smKm(){return !STAGE.all?trackKm(STAGE.track):STAGE.pick==='all'?STAGE.all.filter(s=>!/shake/i.test(s.no)).reduce((a,s)=>a+stKm(s),0):stKm(STAGE.all[+STAGE.pick]||STAGE.all[0]);}
+/* ---- WRC 4 look of the stage map: the ground of Rally Stage Studio / the scrolling route map (black land from two Esri
+   sheets over a teal sea), the grid sheet with lit squares, silver panels with bevelled cells ---- */
+function w4Tile(src,z,x,y){
+  const key=src+'/'+z+'/'+x+'/'+y,t=TILE[key];if(t&&t!=='loading')return t==='err'?null:t;
+  if(!t){TILE[key]='loading';const im=new Image();im.crossOrigin='anonymous';
+    const done=v=>{TILE[key]=v;TILE_N++;clearTimeout(TILE_T);TILE_T=setTimeout(()=>redraw(true),120);};
+    im.onload=()=>done(im);im.onerror=()=>done('err');im.src=`https://server.arcgisonline.com/ArcGIS/rest/services/${src}/MapServer/tile/${z}/${y}/${x}`;}
+  return null;
+}
+// grid in zoom-0 map units round the routes; lit: squares a route runs through; home: where a single stage starts
+function w4Sheet(trs){
+  const all=trs.flat(),xs=all.map(p=>p[0]),ys=all.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const s=Math.max(x1-x0,y1-y0,1e-9)*1.12/(trs.length>1?8:6),nx=Math.max(1,Math.ceil((x1-x0)*1.08/s)),ny=Math.max(1,Math.ceil((y1-y0)*1.08/s));
+  const o={s,nx,ny,x:(x0+x1)/2-nx*s/2,y:(y0+y1)/2-ny*s/2,lit:new Set()},cell=p=>Math.floor((p[0]-o.x)/s)+','+Math.floor((p[1]-o.y)/s);
+  trs.forEach(t=>t.forEach((p,j)=>{o.lit.add(cell(p));const n=t[j+1];if(n)for(let f=.1;f<.99;f+=.1)o.lit.add(cell([p[0]+(n[0]-p[0])*f,p[1]+(n[1]-p[1])*f]));}));
+  o.home=trs.length===1?cell(trs[0][0]):null;return o;
+}
+function w4Map(sm,area,scale,fit,g){
+  const zoom=+sm.zoom||0,mx=+sm.mx||0,my=+sm.my||0;let cx=merc(44.2,6.4,0)[0],cy=merc(44.2,6.4,0)[1],zf=8.5;
+  if(g){zf=Math.log2(Math.min(fit.w/(g.nx*g.s),fit.h/(g.ny*g.s)));cx=g.x+g.nx*g.s/2;cy=g.y+g.ny*g.s/2;}
+  zf=Math.max(3,Math.min(17,zf+zoom));const S=Math.pow(2,zf),ox=fit.x+fit.w/2+mx*area.w,oy=fit.y+fit.h/2+my*area.h,U=(x,y)=>[ox+(x-cx)*S,oy+(y-cy)*S];
+  const key=['w4',area.x,area.y,area.w,area.h,scale,zf.toFixed(4),ox.toFixed(1),oy.toFixed(1),TILE_N].join('|');
+  if(MAPC.key===key)return {c:MAPC.c,U,S};
+  const w=Math.max(1,Math.round(area.w*scale)),h=Math.max(1,Math.round(area.h*scale)),lay=(src,z)=>{
+    const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.scale(scale,scale);x.imageSmoothingQuality='high';
+    const n=Math.pow(2,z),ts=256/n*S,l=ox-cx*S-area.x,t=oy-cy*S-area.y;   // where the world's corner lies in the picture
+    for(let ty=Math.floor(-t/ts);ty<=Math.floor((area.h-t)/ts);ty++)for(let tx=Math.floor(-l/ts);tx<=Math.floor((area.w-l)/ts);tx++){
+      if(ty<0||ty>=n)continue;const im=w4Tile(src,z,((tx%n)+n)%n,ty);if(im)x.drawImage(im,l+tx*ts,t+ty*ts,ts+.6,ts+.6);}
+    return [c,x];};
+  const zi=Math.max(2,Math.min(18,Math.round(zf+.3))),[c,x]=lay('Canvas/World_Dark_Gray_Base',Math.min(16,zi)),[,x2]=lay('World_Imagery',zi);
+  const px=x.getImageData(0,0,w,h),d=px.data,q=x2.getImageData(0,0,w,h).data;
+  for(let i=0;i<d.length;i+=4){
+    if(!d[i+3]){d[i]=d[i+1]=8;d[i+2]=11;d[i+3]=255;continue;}   // not loaded yet
+    const v0=d[i],land=v0<=40?0:v0>=60?1:(v0-40)/20,road=v0>74?Math.min(1,(v0-74)/46)*118:0,l=q[i+3]?Math.max(0,(q[i]*.3+q[i+1]*.59+q[i+2]*.11-55)*.36+8):8,v=Math.max(road,l);
+    d[i]=v;d[i+1]=v;d[i+2]=v+3;d[i+3]=land*255;}
+  x.putImageData(px,0,0);x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='destination-over';
+  const R=x.createRadialGradient(w/2,h*.46,0,w/2,h*.46,Math.hypot(w/2,h*.54));[[0,'#1b8197'],[.34,'#136a7d'],[.66,'#0a4552'],[1,'#04242c']].forEach(a=>R.addColorStop(...a));
+  x.fillStyle=R;x.fillRect(0,0,w,h);MAPC.key=key;MAPC.c=c;return {c,U,S};
+}
+function w4Panel(ctx,x,y,w,h,u){
+  ctx.save();ctx.shadowColor='rgba(0,0,0,.65)';ctx.shadowBlur=50*u;ctx.shadowOffsetY=14*u;let g=ctx.createLinearGradient(0,y,0,y+h);g.addColorStop(0,'#cbcbcd');g.addColorStop(1,'#b9b9bc');ctx.fillStyle=g;rr(ctx,x,y,w,h,27*u);ctx.fill();ctx.restore();
+  ctx.save();rr(ctx,x,y,w,h,27*u);ctx.clip();[['#bdbdc0',0,.34],['#a6a6a9',.34,.45],['#8e8e92',.45,.56],['#747478',.56,.67],['#5a5a5e',.67,.78],['#3f3f43',.78,.89],['#1d1d20',.89,1]].forEach(([c,a,b])=>{ctx.fillStyle=c;ctx.fillRect(x+w*a,y,w*(b-a)+1,18*u);});ctx.restore();
+}
+const W4C={or:[['#ff6a24','#e8480a'],'rgba(255,255,255,.35)','#ffffff'],dk:[['#37373c','#17171a','#0d0d0f'],'rgba(255,255,255,.2)','#ffffff'],si:[['#f4f4f6','#dcdce0','#c6c6cb'],'rgba(255,255,255,.85)','#1b1b1e']};
+function w4Cell(ctx,s,x,y,w,h,kind,z,u,left){
+  const [g0,hi,ink]=W4C[kind],g=ctx.createLinearGradient(0,y,0,y+h);g0.forEach((c,i)=>g.addColorStop(i/(g0.length-1),c));
+  ctx.fillStyle='rgba(0,0,0,.42)';ctx.fillRect(x,y+h,w,6*u);ctx.fillStyle=g;ctx.fillRect(x,y,w,h);ctx.fillStyle=hi;ctx.fillRect(x,y,w,4.5*u);
+  proText(ctx,s,left?x+27*u:x+w/2,y+h/2+2.5*u,z,{align:left?'left':'center',base:'middle',ink,shadow:false});
+}
+const w4Secs=t=>String(t||'').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^(\d+(?:[.,]\d+)?)\s*(?:-|–|to)\s*(\d+(?:[.,]\d+)?)\s*(?:km)?\s*[|:]?\s*(.*)$/i);return m?{a:+m[1].replace(',','.'),r:m[1]+'–'+m[2]+' km',n:m[3]}:{a:null,r:'',n:l};});
+function drawStageW4(ctx,st,T,sm,area){
+  const [p0,p1]=L.panel,k=L.rowH/62,u=k/1.5,over=!!(STAGE.all&&STAGE.pick==='all'),trs=smTracks(),wide=area.w>area.h*1.15,big0=sm.head==='big';
+  const edge=CLEAN&&FMT!=='story'&&p0<120*k,story=CLEAN&&FMT==='story',top=story?330:edge?66*u:p0+30*u,bot=story?2130:edge&&p1>H-120*k?H-66*u:p1-30*u;   // a clean story fills the room between Instagram's own bars
+  const x0=CLEAN?90*u:X0,xw=(CLEAN?W-90*u:XR)-x0,pw=wide?Math.round(Math.min(xw*.47,1020*u)):xw,gap=66*u;
+  const cap=(sm.caption||'').trim(),name=(sm.name||'').trim(),km=smKm(),nst=STAGE.all?STAGE.all.filter(s=>!/shake/i.test(s.no)).length:1;
+  const pills=(sm.pills||'').split(',').map(s=>s.trim().replace('{km}',km?km.toFixed(2)+' km':'').replace('{n}',nst)).filter(Boolean),secs=w4Secs(sm.secs),ele=!over&&sm.alt!==false&&STAGE.ele&&STAGE.ele.length>2&&(CLEAN||FMT!=='story'||!secs.length)?STAGE.ele:null;   // the framed story has no room for the strip and the sections
+  const lg=CLEAN&&(PS_IMG[st.logo]||PS_IMG.media);let lh=0,lw=0;if(lg){lw=(big0?400:336)*u;lh=lw*lg.height/lg.width;if(lh>140*u){lh=140*u;lw=lh*lg.width/lg.height;}}
+  const nameLines=(z0,w,max)=>{let z=z0,ls;for(;;){measureCtx.font=`700 ${z}px "WRC Clean"`;const seg=name.split(/ - /);ls=wrapLines(measureCtx,name,w);
+      if(ls.length>1&&seg.length===2&&seg.every((q,i)=>measureCtx.measureText(q+(i?'':' -')).width<=w))ls=[seg[0]+' -',seg[1]];   // break a stage name at its dash
+      if((ls.length<=max&&ls.every(l=>measureCtx.measureText(l).width<=w))||z<=24)break;z-=2;}return [z,ls];};
+  /* measure: title panel, information panel, footer */
+  let hd=null,fy=bot;
+  const cz=42*u,ch=72*u,pad=30*u,cg=15*u;
+  if(!big0&&(name||pills.length||cap)){const iw=pw-pad*2,one=over&&twOf(name,Math.round(80*u))<=iw,[nz,nl]=name?nameLines(Math.round((over?135:78)*u),iw,one?1:2):[0,[]];
+    const ws=pills.map(p=>twOf(p,cz)+54*u),rows=[];let cur=[],cw=0;pills.forEach((p,i)=>{if(cur.length&&cw+cg+ws[i]>iw){rows.push(cur);cur=[];cw=0;}cur.push(i);cw+=(cur.length>1?cg:0)+ws[i];});if(cur.length)rows.push(cur);
+    let capz=Math.round(38*u);const capw=()=>twOf(cap,capz,400),free=iw-cw-30*u;let own=!rows.length;if(cap&&rows.length){while(capw()>free&&capz>28*u)capz--;if(capw()>free){own=true;capz=Math.round(38*u);while(capw()>iw&&capz>16)capz--;}}
+    const ph=42*u+(cap&&own?54*u:0)+rows.length*(ch+18*u)+(nl.length?(rows.length||cap?12*u:0)+nl.length*nz*1.04:0)+18*u;hd={x:x0,y:top,w:pw,h:Math.round(ph),nz,nl,ws,rows,capz,own};}
+  const big=(sm.big||'').trim(),ft=(sm.foot||'').trim(),creditH=24*u;let bz=Math.round(51*u),fz=Math.round(36*u);const fw=big0?xw:pw-lw-40*u;
+  while(big&&bz>12&&twOf(big,bz)>fw)bz--;while(ft&&fz>10&&twOf(ft,fz,400)>fw)fz--;
+  const logoFoot=!big0,footH=Math.max((big?bz*1.12:0)+(ft?fz*1.2:0),logoFoot?lh:0),footY=bot-footH;
+  let bt=null;const rowH=60*u,rg=12*u,prH=108*u;
+  if(!over&&!big0&&(ele||secs.length)){const h=33*u+(ele?prH+(secs.length?rg:0):0)+secs.length*(rowH+rg)+(secs.length?12*u:24*u);bt={x:x0,w:pw,h:Math.round(h)};bt.y=Math.round((footH?footY-30*u:bot)-h);
+    if(wide&&hd)bt.y=Math.max(bt.y,hd.y+hd.h+20*u);}
+  let bt0=null;if(big0){const [nz,nl]=nameLines(Math.round(147*u),wide?xw*.42:xw,3);bt0={nz,nl,h:nl.length*nz*.98+(big?96*u:0)};}
+  const fit=wide?{x:x0+pw+gap*.7,y:top,w:xw-pw-gap*.7,h:bot-creditH-top}:big0?{x:x0-12*u,y:top+(lg?lh+66*u:0),w:xw-96*u}:{x:x0+(over?0:20*u),y:(hd?hd.y+hd.h:top)+gap*.7,w:xw-(over?78*u:40*u)};
+  if(!wide)fit.h=Math.max(150*u,(bt?bt.y:big0?bot-bt0.h-40*u:footY)-gap*.7-fit.y);
+  /* the map */
+  const tz=trs.map(t=>t.map(([a,b])=>merc(a,b,0))),g=tz.length?w4Sheet(tz):null,tf=ctx.getTransform(),scale=Math.min(2,Math.hypot(tf.a,tf.b)||1),M=w4Map(sm,area,scale,fit,g);
+  ctx.save();ctx.beginPath();ctx.rect(area.x,area.y,area.w,area.h);ctx.clip();ctx.drawImage(M.c,area.x,area.y,area.w,area.h);
+  const sh=ctx.createLinearGradient(0,area.y,0,area.y+area.h);sh.addColorStop(0,'rgba(0,0,0,.45)');sh.addColorStop(.24,'rgba(0,0,0,0)');sh.addColorStop(.62,'rgba(0,0,0,0)');sh.addColorStop(1,'rgba(0,0,0,.72)');ctx.fillStyle=sh;ctx.fillRect(area.x,area.y,area.w,area.h);
+  if(g){
+    const [gx,gy]=M.U(g.x,g.y),q=g.s*M.S,route=sm.route||'#ffa23c';
+    g.lit.forEach(c=>{const [i,j]=c.split(',').map(Number),h=c===g.home;ctx.globalAlpha=h?.5:.24;ctx.fillStyle=h?'#ff8a1e':'#4cc0d8';ctx.fillRect(gx+i*q,gy+j*q,q,q);});
+    ctx.globalAlpha=.55;ctx.strokeStyle='#ffc48a';ctx.lineWidth=3*u;ctx.beginPath();for(let i=0;i<=g.nx;i++){ctx.moveTo(gx+i*q,gy);ctx.lineTo(gx+i*q,gy+g.ny*q);}for(let j=0;j<=g.ny;j++){ctx.moveTo(gx,gy+j*q);ctx.lineTo(gx+g.nx*q,gy+j*q);}ctx.stroke();ctx.globalAlpha=1;
+    ctx.lineJoin=ctx.lineCap='round';const lines=tz.map(t=>t.map(p=>M.U(p[0],p[1]))),lw0=(over?8:10)*u;
+    [['#000000',lw0+8*u],[route,lw0]].forEach(([c,w])=>lines.forEach(p=>{ctx.beginPath();p.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke();}));
+    // where one section ends and the next begins
+    if(!over&&!big0){const t=trs[0],p=lines[0];let d=0,i=1;secs.filter(s=>s.a>0).forEach(s=>{while(i<t.length-1){const e=trackKm([t[i-1],t[i]]);if(d+e>=s.a)break;d+=e;i++;}
+      const a=p[Math.max(0,i-2)],b=p[Math.min(p.length-1,i+2)],m=p[i];ctx.save();ctx.translate(m[0],m[1]);ctx.rotate(Math.atan2(b[1]-a[1],b[0]-a[0]));ctx.fillStyle='#ffffff';ctx.fillRect(-8*u,-24*u,16*u,48*u);ctx.fillStyle='#111111';ctx.fillRect(-3.5*u,-19.5*u,7*u,39*u);ctx.restore();});}
+    const disc=([x,y],R,f,e)=>{ctx.beginPath();ctx.arc(x,y,R,0,7);ctx.fillStyle=f;ctx.fill();ctx.lineWidth=6*u;ctx.strokeStyle=e;ctx.stroke();},R=(over?13:27)*u;
+    if(sm.markers)lines.forEach(p=>{const a=p[0],b=p[p.length-1];disc(b,R,'#f4f4f4','#111111');
+      if(!over){ctx.save();ctx.beginPath();ctx.arc(b[0],b[1],R-4*u,0,7);ctx.clip();ctx.fillStyle='#111111';const c=10*u;for(let i=-3;i<3;i++)for(let j=-3;j<3;j++)if((i+j)&1)ctx.fillRect(b[0]+i*c,b[1]+j*c,c,c);ctx.restore();}
+      disc(a,R,'#1d9a4b','#ffffff');if(!over)proText(ctx,'S',a[0],a[1]+2.5*u,Math.round(33*u),{align:'center',base:'middle',shadow:false});});
+    // places, then the stage numbers beside their roads
+    const put=[],free=[CLEAN?24*u:x0-24*u,fit.y-gap*.6,CLEAN?W-24*u:XR,fit.y+fit.h+gap*.6];
+    String(sm.places||'').split('\n').forEach(l=>{const m=l.match(/^\s*(.+?)\s*[,;]\s*(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)\s*$/);if(!m)return;const [a,b]=merc(+m[2],+m[3],0),[x,y]=M.U(a,b),z=Math.round(40*u),w=twOf(m[1],z,400),left=x+27*u+w>W-30*u;
+      ctx.fillStyle='rgba(255,255,255,.85)';ctx.fillRect(x-7*u,y-7*u,14*u,14*u);proText(ctx,m[1],left?x-24*u:x+24*u,y+3*u,z,{w:400,align:left?'right':'left',base:'middle',ink:'rgba(255,255,255,.88)'});put.push(left?[x-24*u-w,y-22*u,x+10*u,y+22*u]:[x-10*u,y-22*u,x+27*u+w,y+22*u]);});
+    if(over){const near=lines.flatMap(p=>p.filter((_,i)=>i%6===0||i===p.length-1));
+      const base=put.length,at=[],place=(p,i)=>{const no=STAGE.all[i].no;if(!no)return;const z=Math.round(36*u),w=twOf(no,z)+51*u,h=72*u,xs=p.map(q=>q[0]),ys=p.map(q=>q[1]),a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),d=Math.max(...ys),m=p[p.length>>1],o=30*u;
+        const spots=[[b+o,m[1]],[m[0]-w/2,c-h/2-o],[m[0]-w/2,d+h/2+o],[a-w-o,m[1]],[b+o,c-h],[b+o,d+h],[a-w-o,c-h],[a-w-o,d+h],[a-o,d+h/2+o],[a-o,c-h/2-o],[b+o-w,d+h/2+o],[b+o-w,c-h/2-o]].map(([x,y])=>[x,y-h/2,x+w,y+h/2]);
+        const others=[...put.slice(0,base),...at.filter((e,j)=>e&&j!==i)];at[i]=spots.map(e=>[e,(e[0]<free[0]||e[2]>free[2]||e[1]<free[1]||e[3]>free[3]?400:0)+others.filter(t=>e[0]<t[2]+6*u&&e[2]>t[0]-6*u&&e[1]<t[3]+6*u&&e[3]>t[1]-6*u).length*150+near.filter(t=>t[0]>e[0]-15*u&&t[0]<e[2]+15*u&&t[1]>e[1]-12*u&&t[1]<e[3]+12*u).length]).sort((a,b)=>a[1]-b[1])[0][0];
+        };
+      for(let n=0;n<4;n++)lines.forEach(place);   // each round a label may move to a better spot, now that the others are down
+      at.forEach((ok,i)=>{const no=STAGE.all[i].no,z=Math.round(36*u),w=twOf(no,z)+51*u,h=72*u;ctx.fillStyle='rgba(10,10,10,.92)';ctx.fillRect(ok[0],ok[1],w,h);ctx.fillStyle='#fc4d03';ctx.fillRect(ok[0],ok[1],9*u,h);proText(ctx,no,ok[0]+30*u,ok[1]+h/2+3*u,z,{base:'middle',shadow:false});});}
+  } else if(ctx.canvas.id==='cv')proText(ctx,'Drop a Stage Studio project, GPX, KML or GeoJSON here',fit.x+fit.w/2,fit.y+fit.h/2,Math.round(34*k),{align:'center',blur:10});
+  ctx.restore();
+  /* title panel */
+  if(hd){xfB(ctx,'mapCard','Title panel',hd.x,hd.y,hd.w,hd.h);w4Panel(ctx,hd.x,hd.y,hd.w,hd.h,u);let y=hd.y+42*u;
+    if(cap&&hd.own){proText(ctx,cap,hd.x+pad,y+38*u,hd.capz,{w:400,ink:'#3c3c41',shadow:false});y+=54*u;}
+    hd.rows.forEach((row,ri)=>{let x=hd.x+pad;row.forEach(i=>{w4Cell(ctx,pills[i],x,y,hd.ws[i],ch,i===0?'or':i===1?'dk':'si',cz,u);x+=hd.ws[i]+cg;});if(cap&&!hd.own&&ri===hd.rows.length-1)proText(ctx,cap,hd.x+hd.w-pad,y+ch/2+2*u,hd.capz,{w:400,align:'right',base:'middle',ink:'#3c3c41',shadow:false});y+=ch+18*u;});
+    if(hd.nl.length){if(hd.rows.length||cap)y+=12*u;hd.nl.forEach((l,i)=>proText(ctx,l,hd.x+pad,y+hd.nz*.8+i*hd.nz*1.04,hd.nz,{ink:'#18181a',shadow:false}));}xfE(ctx);}
+  /* altitude and sections */
+  if(bt){xfB(ctx,'mapInfo','Sections',bt.x,bt.y,bt.w,bt.h);w4Panel(ctx,bt.x,bt.y,bt.w,bt.h,u);let y=bt.y+33*u;const ix=bt.x+24*u,iw=bt.w-48*u;
+    if(ele){const lo=Math.min(...ele),hi=Math.max(...ele),gr=ctx.createLinearGradient(0,y,0,y+prH);gr.addColorStop(0,'#26262a');gr.addColorStop(1,'#0f0f11');ctx.fillStyle=gr;ctx.fillRect(ix,y,iw,prH);
+      const pt=(v,i)=>[ix+i/(ele.length-1)*iw,y+prH-12*u-(v-lo)/Math.max(30,hi-lo)*(prH-36*u)],line=()=>ele.forEach((v,i)=>{const q=pt(v,i);i?ctx.lineTo(...q):ctx.moveTo(...q);});
+      ctx.save();ctx.beginPath();ctx.rect(ix,y,iw,prH);ctx.clip();ctx.beginPath();line();ctx.lineTo(ix+iw,y+prH);ctx.lineTo(ix,y+prH);ctx.closePath();ctx.fillStyle='#8f8f95';ctx.fill();ctx.beginPath();line();ctx.strokeStyle='#ff8a1e';ctx.lineWidth=5*u;ctx.stroke();ctx.restore();
+      const len=trackKm(STAGE.track);ctx.fillStyle='rgba(255,255,255,.55)';secs.filter(s=>s.a>0&&s.a<len).forEach(s=>ctx.fillRect(ix+s.a/len*iw-1.5*u,y,3*u,prH));
+      const t=lo+'–'+hi+' m',z=Math.round(33*u),w=twOf(t,z)+30*u;ctx.fillStyle='rgba(12,12,14,.8)';ctx.fillRect(ix+iw-w-9*u,y+9*u,w,45*u);proText(ctx,t,ix+iw-24*u,y+33*u,z,{align:'right',base:'middle',shadow:false});y+=prH+rg;}
+    const anyR=secs.some(s=>s.r),rw=anyR?Math.max(...secs.map(s=>twOf(s.r,Math.round(37*u))))+42*u:0;
+    secs.forEach(s=>{if(s.r)w4Cell(ctx,s.r,ix,y,rw,rowH,'dk',Math.round(37*u),u);const x=s.r?ix+rw+rg:ix,w=ix+iw-x;let z=Math.round(37*u);while(z>12&&twOf(s.n,z)>w-42*u)z--;w4Cell(ctx,s.n,x,y,w,rowH,'si',z,u,true);y+=rowH+rg;});xfE(ctx);}
+  /* big title on the map, footer lines, logo */
+  if(bt0){const y=bot-bt0.h,w=Math.max(...bt0.nl.map(l=>twOf(l,bt0.nz)),1);xfB(ctx,'mapCard','Title',x0,y,w,bt0.h);bt0.nl.forEach((l,i)=>proText(ctx,l,x0,y+bt0.nz*.8+i*bt0.nz*.98,bt0.nz,{blur:30*u}));if(big)proText(ctx,big,x0,bot-12*u,Math.round(75*u),{ink:'#ff8a4a',blur:30*u});xfE(ctx);}
+  else if(big||ft){const w=Math.max(twOf(big,bz),twOf(ft,fz,400)),h=(big?bz*1.12:0)+(ft?fz*1.2:0);xfB(ctx,'mapFoot','Footer lines',x0,bot-h,w,h);if(big)proText(ctx,big,x0,bot-(ft?fz*1.2:0)-bz*.22,bz,{blur:14*u});if(ft)proText(ctx,ft,x0,bot-fz*.25,fz,{w:400,ink:'#d3d6d8',blur:10*u});xfE(ctx);}
+  if(lg){const x=logoFoot?x0+pw-lw:x0,y=logoFoot?bot-lh:top;xfB(ctx,'mapLogo','Logo',x,y,lw,lh);ctx.save();ctx.filter='invert(1) drop-shadow(0 2px 6px rgba(0,0,0,.5))';ctx.drawImage(lg,x,y,lw,lh);ctx.restore();xfE(ctx);}
+  proText(ctx,'Tiles © Esri'+(ele&&STAGE.eleT?' · Terrain: Mapzen':''),x0+xw,story?bot+48*u:edge?H-21*u:p1-9*u,Math.round(25*u),{w:400,align:'right',ink:'rgba(255,255,255,.68)',blur:4});
+}
+// a Stage Studio project, or a KML / GeoJSON with several lines: [{no,name,surf,pts,secs}] in rally order; null for a plain route
+function parseStages(text,name){
+  const rd=p=>[+(+p[0]).toFixed(5),+(+p[1]).toFixed(5)],num=s=>/shake/i.test(s)?-1:+((s.match(/\d+/)||[999])[0]);let out=[];
+  if(/^\s*\{/.test(text)){const j=JSON.parse(text);
+    if(j.sectorsData||j.mergedSectors){const by=new Map();
+      [...(j.sectorsData||[]),...(j.mergedSectors||[])].forEach(q=>{const c=(q.coords||[]).map(p=>rd([p.lat,p.lng]));if(c.length<2)return;const m=q.stageMeta||j.stageMeta||{},key=(m.number||'')+'|'+(m.name||q.stageLabel||'');
+        if(!by.has(key))by.set(key,{no:m.number||'',name:m.name||'',surf:m.surface||'',rally:[m.rally,m.year].filter(Boolean).join(' '),pts:[],secs:[],d:0});const s=by.get(key),a=trackKm(s.pts);s.pts.push(...(s.pts.length?c.slice(1):c));s.secs.push([a,trackKm(s.pts),q.name||'']);s.d+=+q.dist||0;});
+      by.forEach(s=>{const t=trackKm(s.pts),d=s.d>t*100?s.d/1000:s.d;if(Math.abs(d-t)<t*.03)s.km=+d.toFixed(3);delete s.d;});   // the project's own length
+      out=[...by.values()];}
+    else if(j.type==='FeatureCollection')out=j.features.filter(f=>f.geometry&&f.geometry.type==='LineString').map(f=>({no:'',name:(f.properties&&f.properties.name)||'',pts:f.geometry.coordinates.map(c=>rd([c[1],c[0]])),secs:[]}));
+  } else if(/<kml/i.test(text)){const d=new DOMParser().parseFromString(text,'application/xml');
+    d.querySelectorAll('Placemark').forEach(p=>{const l=p.querySelector('LineString coordinates');if(!l)return;const pts=l.textContent.trim().split(/\s+/).map(t=>{const [a,b]=t.split(',').map(Number);return rd([b,a]);}).filter(q=>isFinite(q[0])&&isFinite(q[1])),n=p.querySelector('name');if(pts.length>1)out.push({no:'',name:n?n.textContent.trim():'',pts,secs:[]});});}
+  out.forEach(s=>{if(!s.no){const m=s.name.match(/^\s*((?:SSS?|ES|PS|EE)\s*\d+(?:\s*[\/&+-]\s*\d+)*|shakedown)\s*[-–:•|]*\s*(.*)$/i);if(m){s.no=m[1].replace(/\s+/g,'');s.name=m[2]||s.name;}}});
+  const studio=out.some(s=>s.secs.length);return out.length>1||studio?(out.some(s=>s.no)?out.sort((a,b)=>num(a.no)-num(b.no)):out):null;
+}
+function smUI(){const b=$('smPickBox');if(!b)return;const a=STAGE.all;b.hidden=!a||a.length<2;
+  if(a){const o=[['all','All the stages (cover)'],...a.map((s,i)=>[String(i),[s.no,s.name].filter(Boolean).join(' · ')||'Line '+(i+1)])];$('smPick').replaceChildren(...o.map(([v,t])=>{const e=document.createElement('option');e.value=v;e.textContent=t;return e;}));$('smPick').value=String(STAGE.pick);}
+  const e=document.querySelector('#proUI [data-pro="stagemap"] [data-p="style"]'),w=e&&e.value==='wrc4';document.querySelectorAll('.w4Only').forEach(x=>x.hidden=!w);}
+// altitude along the road from the public terrain tiles, when the file brings none
+async function smEle(){
+  const t=STAGE.track;STAGE.ele=null;STAGE.eleT=false;if(!t||t.length<2||(STAGE.all&&STAGE.pick==='all'))return;
+  const km=trackKm(t),z=km>60?10:12,got={},N=110,pts=[];let d=0,i=1;
+  for(let n=0;n<=N;n++){const at=km*n/N;let e=trackKm([t[i-1],t[i]]);while(i<t.length-1&&d+e<at){d+=e;i++;e=trackKm([t[i-1],t[i]]);}const f=e?Math.max(0,Math.min(1,(at-d)/e)):0;pts.push(merc(t[i-1][0]+(t[i][0]-t[i-1][0])*f,t[i-1][1]+(t[i][1]-t[i-1][1])*f,z));}
+  try{
+    const keys=[...new Set(pts.map(p=>Math.floor(p[0]/256)+'/'+Math.floor(p[1]/256)))];if(keys.length>60)return;
+    await Promise.all(keys.map(async q=>{const res=await fetch(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${q}.png`);if(!res.ok)throw 0;const b=await createImageBitmap(await res.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'}),c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(b,0,0);got[q]=x.getImageData(0,0,256,256).data;}));
+    const h=pts.map(p=>{const a=got[Math.floor(p[0]/256)+'/'+Math.floor(p[1]/256)],o=((Math.floor(p[1])%256)*256+Math.floor(p[0])%256)*4;return a[o]*256+a[o+1]+a[o+2]/256-32768;});
+    if(STAGE.track!==t)return;STAGE.ele=h.map((_,j)=>{const w=h.slice(Math.max(0,j-2),j+3);return Math.round(w.reduce((a,b)=>a+b,0)/w.length);});STAGE.eleT=true;redraw();
+  }catch(err){}   // offline: the panel simply has no altitude strip
+}
+// show one stage of the file (or all of them) and fill its texts in
+function smShow(pick){
+  const a=STAGE.all,pv=k=>document.querySelector(`#proUI [data-pro="stagemap"] [data-p="${k}"]`),f=v=>String(+v.toFixed(1));STAGE.pick=pick;MAPC.key='';pv('mx').value=pv('my').value=pv('zoom').value=0;
+  const r=(a.find(s=>s.rally)||{}).rally;if(r)pv('caption').value=r;const surf=[...new Set(a.map(s=>s.surf).filter(Boolean))];
+  if(pick==='all'){STAGE.track=a[0].pts;STAGE.ele=null;pv('name').value='Meet the Stages';pv('pills').value=['Route Preview','{n} stages','{km}',surf.length===1?surf[0]:''].filter(Boolean).join(', ');pv('secs').value='';pv('big').value='Swipe for every stage';}
+  else{const i=+pick,s=a[i];STAGE.track=s.pts;pv('name').value=s.name;pv('pills').value=[s.no,'{km}',s.surf].filter(Boolean).join(', ');pv('secs').value=s.secs.map(([x,y,n])=>f(x)+'-'+f(y)+' | '+n).join('\n');pv('big').value=a.length>1?`Meet the Stages ${i+1}/${a.length}`:'Meet the Stages';smEle();}
+  smInfo();smUI();redraw();
+}
 function drawStageMap(ctx,st,T){
-  const sm={...PRO_DEFAULT.stagemap,...(st.pro||{})},[p0,p1]=L.panel,k=L.rowH/62,c15=k/1.5,x0=PX0(),x1=PX1(),area={x:x0,y:CLEAN?0:p0,w:x1-x0,h:(CLEAN?H:p1)-(CLEAN?0:p0)},tr=STAGE.track;
+  const sm={...PRO_DEFAULT.stagemap,...(st.pro||{})},[p0,p1]=L.panel,k=L.rowH/62,c15=k/1.5,x0=PX0(),x1=PX1(),area={x:x0,y:CLEAN?0:p0,w:x1-x0,h:(CLEAN?H:p1)-(CLEAN?0:p0)},tr=STAGE.track,trs=smTracks();
+  if(sm.style==='wrc4'){drawStageW4(ctx,st,T,sm,area);return;}
   // measure the card, the footer and the logo first: the route is fitted into the open map between them
   const cx=CLEAN?Math.round(94*c15):X0,cy=p0+Math.round(24*c15),pad=Math.round(34*c15),bar=Math.round(8*c15),cw0=Math.round(560*c15);
-  const cap=(sm.caption||'').trim().toLocaleUpperCase(),name=(sm.name||'').trim(),km=trackKm(tr);
-  const pills=(sm.pills||'').split(',').map(s=>s.trim().replace('{km}',km?km.toFixed(2)+' km':'')).filter(Boolean);
+  const cap=(sm.caption||'').trim().toLocaleUpperCase(),name=(sm.name||'').trim(),km=smKm(),nst=STAGE.all?STAGE.all.filter(s=>!/shake/i.test(s.no)).length:1;
+  const pills=(sm.pills||'').split(',').map(s=>s.trim().replace('{km}',km?km.toFixed(2)+' km':'').replace('{n}',nst)).filter(Boolean);
   const capZ=Math.round(30*c15),tz0=Math.round(64*c15),ph=Math.round(51*c15),pz=Math.round(31*c15),pg=Math.round(12*c15),pp=Math.round(20*c15);
   const cw=Math.max(cw0,Math.min(Math.round((x1-x0)*.62),Math.round(Math.max(twOf(cap,capZ,400,2),...pills.map(p=>twOf(p,pz)+pp*2))+pad*2+bar)));
   let tz=tz0,tl=[];for(;;){measureCtx.font=`700 ${tz}px "WRC Clean"`;tl=name?wrapLines(measureCtx,name,cw-pad*2-bar):[];if((tl.length<=2&&tl.every(l=>measureCtx.measureText(l).width<=cw-pad*2-bar))||tz<=20)break;tz-=2;}
@@ -3379,15 +3632,16 @@ function drawStageMap(ctx,st,T){
   const fit={x:area.x+Math.round(70*c15),y:(hasCard?cy+ch:p0)+Math.round(46*c15),w:area.w-Math.round(140*c15)};fit.h=Math.max(Math.round(120*c15),footTop-Math.round(46*c15)-fit.y);
   const tf=ctx.getTransform(),scale=Math.min(2,Math.hypot(tf.a,tf.b)||1),M=stageMap(sm,area,scale,fit);
   ctx.save();ctx.beginPath();ctx.rect(area.x,area.y,area.w,area.h);ctx.clip();ctx.drawImage(M.c,area.x,area.y,area.w,area.h);
-  if(tr&&tr.length>1){
+  if(trs.length)trs.forEach(tr=>{
     const pts=tr.map(([a,b])=>M.P(a,b)),path=()=>{ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));};
     ctx.lineJoin='round';ctx.lineCap='round';path();ctx.strokeStyle='rgba(10,12,16,.85)';ctx.lineWidth=14*c15;ctx.stroke();
     path();ctx.strokeStyle=sm.route||'#fe4d02';ctx.lineWidth=7*c15;ctx.stroke();
-    if(sm.markers)[[pts[0],'START','#323a52'],[pts[pts.length-1],'FINISH','#fe4d02']].forEach(([[x,y],lab,col])=>{
+    if(sm.markers&&trs.length===1)[[pts[0],'START','#323a52'],[pts[pts.length-1],'FINISH','#fe4d02']].forEach(([[x,y],lab,col])=>{
       ctx.fillStyle='#ffffff';ctx.strokeStyle='#0a0c10';ctx.lineWidth=4*c15;ctx.beginPath();ctx.arc(x,y,11*c15,0,Math.PI*2);ctx.fill();ctx.stroke();
       const h=Math.round(40*c15),z=Math.round(24*c15),w=Math.round(twOf(lab,z,700,2)+26*c15),lx2=x+16*c15+w>area.x+area.w-12*c15?x-16*c15-w:x+16*c15,ly=y-h-10*c15<area.y+8*c15?y+10*c15:y-h-10*c15;
       ctx.fillStyle=col;rr(ctx,lx2,ly,w,h,h/2);ctx.fill();proText(ctx,lab,lx2+13*c15,ly+h/2+2*c15,z,{ink:'#ffffff',base:'middle',ls:2,shadow:false});});
-  } else if(ctx.canvas.id==='cv')proText(ctx,'Drop a GPX, KML or GeoJSON of the stage here',area.x+area.w/2,area.y+area.h/2,Math.round(34*k),{align:'center',blur:10});
+  });
+  else if(ctx.canvas.id==='cv')proText(ctx,'Drop a GPX, KML or GeoJSON of the stage here',area.x+area.w/2,area.y+area.h/2,Math.round(34*k),{align:'center',blur:10});
   ctx.restore();
   if(hasCard){
     xfB(ctx,'mapCard','Stage card',cx,cy,cw,ch);
@@ -3683,7 +3937,7 @@ function drawProMode(ctx,st,T){
   else if(M.pro==='h2h')drawH2H(ctx,st,T);
   else if(M.pro==='live')drawLive(ctx,st,T);
   else if(M.pro==='calendar')drawCalendar(ctx,st,T);
-  else drawSchedule(ctx,st,T);
+  else{if((st.pro||{}).listStyle==='plate')drawSchedPlate(ctx,st,T);else drawSchedule(ctx,st,T);drawSchedLogo(ctx,st);}
 }
 
 /* ---------- move / resize any element ----------
@@ -3992,7 +4246,7 @@ function refreshFieldVisibility(){
 }
 function readRows(){return [...$('rows').children].map(d=>{const o={pos:'',name:'',flag:'',badge:'',move:'',a:'',b:''};d.querySelectorAll('[data-k]').forEach(e=>o[e.dataset.k]=e.value.trim());const b2=d.querySelector('[data-b2]');if(o.badge&&b2&&b2.value&&b2.value!==o.badge)o.badge+='+'+b2.value;return o;});}
 function readState(){
-  return {mode:MODE,look:$('look').value,track:MODES[MODE].pro==='stagemap'?STAGE.track:undefined,xf:JSON.parse(JSON.stringify(XF)),title:$('title').value,foot:$('foot').value,rally:$('rally').value,start:$('start').value,theme:$('theme').value,themeCol:$('themeCol').value,blend:$('themeBlend').checked,themeCol2:$('themeCol2').value,blendDir:$('blendDir').value,collage:MODES[MODE].collage?JSON.parse(JSON.stringify(COL)):undefined,tint:+$('pTint').value,
+  return {mode:MODE,look:$('look').value,track:MODES[MODE].pro==='stagemap'?STAGE.track:undefined,stages:MODES[MODE].pro==='stagemap'&&STAGE.all?{all:STAGE.all,pick:STAGE.pick}:undefined,ele:MODES[MODE].pro==='stagemap'&&STAGE.ele?STAGE.ele:undefined,xf:JSON.parse(JSON.stringify(XF)),title:$('title').value,foot:$('foot').value,rally:$('rally').value,start:$('start').value,theme:$('theme').value,themeCol:$('themeCol').value,blend:$('themeBlend').checked,themeCol2:$('themeCol2').value,blendDir:$('blendDir').value,collage:MODES[MODE].collage?JSON.parse(JSON.stringify(COL)):undefined,tint:+$('pTint').value,
           logo:$('logo').value,valAlign:$('valAlign').value,hl:$('hl').value===''?-1:+$('hl').value,
           show:{flag:$('showFlag').checked,badge:$('showBadge').checked,move:$('showMove').checked},rows:readRows(),
           quote:{text:$('qText').value,fade:+$('qFade').value,shade:$('qShade').value,sub:$('qSub').value,who:$('qWho').value,ws:+$('qWs').value,wl:$('qWl').value,ss:+$('qSs').value,sl:$('qSl').value,tcase:$('qCase').value,ink:$('qInk').value,style:$('qStyle').value,place:$('qPlace').value,size:+$('qSize').value,zoom:+$('qZoom').value,fx:+$('qFx').value,fy:+$('qFy').value,
@@ -4108,7 +4362,7 @@ function loadMode(m){
     const p={...PRO_DEFAULT[M.pro],...(M.proDef||{}),...((s&&s.pro)||{})};loadPro(M.pro,p);
     PRO_OFF=JSON.parse(JSON.stringify(p.off||{}));PRO_CROP=JSON.parse(JSON.stringify(p.crop||[]));
     SLOT_IMG.length=0;if(ready)loadSlotImgs();
-    if(M.pro==='stagemap'){STAGE.track=(s&&s.track)||null;MAPC.key='';smInfo();}
+    if(M.pro==='stagemap'){STAGE.track=(s&&s.track)||null;STAGE.all=(s&&s.stages&&s.stages.all)||null;STAGE.pick=s&&s.stages?s.stages.pick:'all';STAGE.ele=(s&&s.ele)||null;MAPC.key='';smInfo();smUI();if(!STAGE.ele)smEle();}
   }
 }
 // Pictures are scaled to at most 3000 px and kept as JPEG so the last one survives a reload.
@@ -5120,13 +5374,17 @@ async function colExport(scale){
     });
     const endM=()=>{if(md){md=null;redraw();}};cv.addEventListener('pointerup',endM);cv.addEventListener('pointercancel',endM);
     cv.addEventListener('wheel',e=>{if(!isMap())return;e.preventDefault();const z=pv('zoom');z.value=Math.min(3,Math.max(-3,(+z.value||0)+(e.deltaY<0?.1:-.1))).toFixed(2);redraw();},{passive:false});
-    const takeTrack=f=>{if(!f)return;f.text().then(t=>{let pts=[];try{pts=parseTrack(t,f.name);}catch(err){}
+    const takeTrack=f=>{if(!f)return;f.text().then(t=>{let many=null;try{many=parseStages(t,f.name);}catch(err){}
+      if(many){STAGE.all=many;smShow(many.length>1?'all':'0');saveMsg(`Loaded ${many.length} stage${many.length>1?'s':''} from ${f.name}.`);return;}
+      let pts=[];try{pts=parseTrack(t,f.name);}catch(err){}
       if(pts.length<2){saveMsg('No route found in '+f.name+' (it needs a track, a route or a line).');return;}
-      STAGE.track=pts;MAPC.key='';pv('mx').value=0;pv('my').value=0;pv('zoom').value=0;smInfo();redraw();saveMsg('Loaded the route from '+f.name+'.');});};
+      STAGE.track=pts;STAGE.all=null;STAGE.pick='all';MAPC.key='';pv('mx').value=0;pv('my').value=0;pv('zoom').value=0;smInfo();smUI();smEle();redraw();saveMsg('Loaded the route from '+f.name+'.');});};
     cv.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(!isMap()||!f||!/\.(gpx|kml|geojson|json)$/i.test(f.name))return;
       e.preventDefault();e.stopImmediatePropagation();cv.classList.remove('dropping');takeTrack(f);},true);
     $('proUI').addEventListener('change',e=>{if(e.target.dataset.track!==undefined){takeTrack(e.target.files[0]);e.target.value='';}});
-    $('smClear').onclick=()=>{STAGE.track=null;MAPC.key='';smInfo();redraw();};
+    $('smClear').onclick=()=>{STAGE.track=STAGE.all=STAGE.ele=null;MAPC.key='';smInfo();smUI();redraw();};
+    $('smPick').onchange=e=>smShow(e.target.value);
+    pv('style').addEventListener('change',()=>{const c=pv('route'),w=pv('style').value==='wrc4';if(w&&c.value==='#fe4d02')c.value='#ffa23c';else if(!w&&c.value==='#ffa23c')c.value='#fe4d02';MAPC.key='';smUI();redraw();});
     $('smCentre').onclick=()=>{pv('mx').value=0;pv('my').value=0;pv('zoom').value=0;redraw();};
   }
   const inBox=pt=>QBOX&&pt.x>=QBOX.x&&pt.x<=QBOX.x+QBOX.w&&pt.y>=QBOX.y&&pt.y<=QBOX.y+QBOX.h;
@@ -5190,7 +5448,7 @@ document.querySelector('#proUI [data-pro="signing"] [data-p="slabCol"]').addEven
   $('brandUI').addEventListener('input',()=>{brandUI();redraw();});$('brandUI').addEventListener('change',()=>redraw());
   // preview / head to head / podium / driver card: settings, picture places, dragging
   $('proUI').addEventListener('input',e=>{if(e.target.dataset.p!==undefined)redraw();});
-  $('proUI').addEventListener('change',e=>{const t=e.target;if(t.dataset.slot!==undefined){setSlotPhoto(+t.dataset.slot,t.files[0]);t.value='';}else if(t.dataset.p!==undefined)redraw();});
+  $('proUI').addEventListener('change',e=>{const t=e.target;if(t.dataset.slot!==undefined){setSlotPhoto(+t.dataset.slot,t.files[0]);t.value='';}else if(t.dataset.p!==undefined){if(t.dataset.p==='listStyle')schedUI();redraw();}});
   $('proUI').addEventListener('click',e=>{const b=e.target.closest('[data-slotdel]');if(b)clearSlot(+b.dataset.slotdel);});
   $('proReset').onclick=()=>{xfPush();PRO_OFF={};XF[FMT]={};XF_SEL=null;redraw();toast('Everything is back in place.',true);};
   $('bhAuto').onclick=autoCut;

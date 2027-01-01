@@ -687,6 +687,20 @@
         <div class="checks"><label><input type="checkbox" data-p="barOn">Top bar</label><label><input type="checkbox" data-p="caps">Capitals</label><label><input type="checkbox" data-p="cutShadow">Cut-out shadow on the letters</label></div>
         <div class="note">Put the photo under Picture, then the same photo with the background removed as the front cut-out: it lines up with the photo by itself, so the name looks like it's behind the car. "Cut out automatically" makes that PNG here (it keeps everyone and everything in the foreground). A cut-out of another shape stands at the bottom; move and resize it on the preview like any element. For the driver behind the second line and the car in front of it, load the driver as the middle cut-out and the car as the front one.</div>
       </div>
+      <div data-pro="stripes">
+        <div class="grid2">
+          <div style="grid-column:1/-1"><label>Title</label><input data-p="head" placeholder="Winners 2013–2026"></div>
+          <div style="grid-column:1/-1"><label>Line above</label><input data-p="kicker" placeholder="World Rally Championship"></div>
+          <div><label>Word under the totals</label><input data-p="unit" placeholder="wins"></div>
+          <div><label>Darken the background</label><input type="range" data-p="fade" min="0" max="95"></div>
+        </div>
+        <label style="margin-top:8px">Winners, in order <small>(one season per line)</small></label>
+        <textarea data-p="lines" rows="14" spellcheck="false" placeholder="2026: Toyota x5, Hyundai, Toyota x7"></textarea>
+        <label style="margin-top:8px">Line colours</label>
+        <input type="hidden" data-p="cols"><div id="stCols" style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px"></div>
+        <div class="checks"><label><input type="checkbox" data-p="glitch">Glitch title</label><label><input type="checkbox" data-p="years">Seasons under the lines</label><label><input type="checkbox" data-p="legend">Totals</label><label><input type="checkbox" data-p="bars">Green bars top and bottom</label><label><input type="checkbox" data-p="pic">Picture behind</label></div>
+        <div class="note">Each line is one rally, in the winner's colour. Write a season as "2026: Toyota x5, Hyundai, Toyota x7": x5 means five in a row. Names can be manufacturers (they get their badge) or drivers. The totals count themselves.</div>
+      </div>
       <div data-pro="bars">
         <div class="grid2">
           <div><label>Bar colour</label><select data-p="barCol"><option value="team">Team colours (from the badge)</option><option value="strip">Theme strip</option><option value="gold">Gold</option></select></div>
@@ -1341,6 +1355,12 @@ const MODES = {
     fields:[['name','Detail'],['b','Value'],['flag','Flag'],['badge','Car']], fieldW:{name:'120px',b:'minmax(140px,1fr)'}, right:[], bulk:['name','b','badge','flag'],
     paste:'Detail | Value | Car | Flag\nCo-driver | Scott Martin\nCar | GR Yaris Rally1 | Toyota'
   },
+  // one line per rally in the winner's colour, after the F1 "Hybrid Era winners" stripes
+  stripes: {
+    label:'Winners stripes (one line per win)', title:'Winners', foot:'Powerslide Media', rally:'WRC', theme:'siteDark', file:'wrc_winners_stripes',
+    show:{flag:false,badge:false,move:false}, labels:false, rightCell:true, rightLabel:'Footer right', quote:true, pro:'stripes', proLabel:'Winners stripes', noRows:true, defLook:'clean', defFmt:'ig',
+    fields:[], right:[], paste:''
+  },
   // milestone: "100th start", "50th stage win"
   milestone: {
     label:'Milestone', title:'Milestone', foot:'Powerslide Media', rally:'2026', theme:'siteDark', file:'wrc_milestone',
@@ -1388,7 +1408,7 @@ const MODES = {
 };
 // the mode menu, by what the post is for
 const MODE_GROUPS=[['Results & standings',['points','results','custom','bars','h2h','fight']],['Race weekend',['preview','form','schedule','entry','live','stagemap','road','weather']],
-  ['News & social',['profile','signing','lineup','headline','behind','quote','poll']],['Numbers',['stats','milestone']],['Season',['calendar']],['Photos',['strips','grid','pairs','collage']],['Video',['thumb']]];
+  ['News & social',['profile','signing','lineup','headline','behind','quote','poll']],['Numbers',['stats','milestone']],['Season',['calendar','stripes']],['Photos',['strips','grid','pairs','collage']],['Video',['thumb']]];
 const HEAD_DEFAULT={kicker:'CHAMPIONS',style:'white',above:'2026 FIA World Rally Championship',below:'',pos:'bottom',size:190,fade:65,
   names:[{name:'Elfyn Evans',flag:'',badge:'toyota'},{name:'Scott Martin',flag:'GB',badge:''},{name:'',flag:'',badge:''}]};
 const STATS_DEFAULT={style:'ladder',pos:'right',size:46,fade:45,head:'',hStyle:'plain',hSize:54,hPos:'stats',fx:1,fy:.5,hfx:.5,hfy:0,
@@ -1403,6 +1423,7 @@ const DEFAULTS = {
   strips:[],
   headline:[],
   behind:[],
+  stripes:[],
   collage:[],
   thumb:[],
   pairs:[],
@@ -2753,6 +2774,8 @@ const PRO_DEFAULT={
   h2h:{kicker:'Season so far',aName:'Elfyn Evans',aFlag:'',aBadge:'toyota',bName:'Sébastien Ogier',bFlag:'',bBadge:'toyota',bars:true,teamBars:false,size:44,fade:55},
   schedule:{head:'',dayStyle:'gold',size:100,fade:60,listStyle:'cells',kicker:'Itinerary',flag:'',above:'',team:'',plTop:'',plBig:'',facts:true,logoSize:100},
   bars:{barCol:'team'},
+  stripes:{head:'Winners 2013–2026',kicker:'World Rally Championship',unit:'wins',fade:55,cols:'',glitch:true,years:true,legend:true,bars:true,pic:false,
+    lines:"2013: Citroën, Volkswagen x3, Citroën, Volkswagen x3, Citroën, Volkswagen x4\n2014: Volkswagen x8, Hyundai, Volkswagen x4\n2015: Volkswagen x3, Citroën, Volkswagen x9\n2016: Volkswagen x3, Hyundai, Citroën, Hyundai, Volkswagen, Citroën, Volkswagen x5\n2017: Ford, Toyota, Citroën, Hyundai x2, Ford x2, Hyundai, Toyota, Ford, Citroën, Ford, Hyundai\n2018: Ford, Hyundai, Ford x2, Toyota, Hyundai x2, Toyota x3, Ford, Citroën, Toyota\n2019: Citroën, Toyota, Citroën, Hyundai x2, Toyota x2, Hyundai, Toyota x2, Citroën, Toyota, Hyundai\n2020: Hyundai, Toyota x2, Hyundai, Toyota, Hyundai, Toyota\n2021: Toyota, Hyundai, Toyota x5, Hyundai, Toyota x2, Hyundai, Toyota\n2022: Ford, Toyota x3, Hyundai, Toyota x2, Hyundai x3, Toyota x2, Hyundai\n2023: Toyota, Ford, Toyota x3, Hyundai, Toyota x4, Ford, Hyundai, Toyota\n2024: Hyundai x2, Toyota x3, Hyundai, Toyota x3, Hyundai, Toyota, Hyundai, Toyota\n2025: Toyota x6, Hyundai, Toyota x6, Hyundai\n2026: Toyota x5, Hyundai, Toyota x7"},
   live:{stage:'SS7 · Forest 2',kicker:'Stage winner',leader:'Rally leader: Elfyn Evans +4.2',pos:'left',vpos:'bottom',size:100,fade:65},
   calendar:{head:'',winners:true,fade:55,c1:'#8a1c1c',c2:'#1c4f8a',c3:'#6b4a1c',c4:'#2d6b2d',c5:'#5a2d6b',r1:'',r2:'',r3:'',r4:'',r5:'',n1:'',n2:'',n3:'',n4:'',n5:'',notes:''},
   entry:{head:'',numStyle:'team',fade:55},
@@ -2772,7 +2795,7 @@ const slotKey=(i,m=MODE)=>'slot_'+m+'_'+i;
 function schedUI(){const e=document.querySelector('#proUI [data-pro="schedule"] [data-p="listStyle"]');document.querySelectorAll('#proUI .schPlate').forEach(d=>d.style.display=e.value==='plate'?'':'none');}
 function readPro(){const M=MODES[MODE],o={};if(!M.pro)return null;
   document.querySelectorAll(`#proUI [data-pro="${M.pro}"] [data-p]`).forEach(e=>{o[e.dataset.p]=e.type==='checkbox'?e.checked:e.type==='range'?+e.value:e.value;});return o;}
-function loadPro(name,p){document.querySelectorAll(`#proUI [data-pro="${name}"] [data-p]`).forEach(e=>{const v=p[e.dataset.p];if(e.type==='checkbox')e.checked=!!v;else e.value=v??'';});if(name==='schedule')schedUI();}
+function loadPro(name,p){document.querySelectorAll(`#proUI [data-pro="${name}"] [data-p]`).forEach(e=>{const v=p[e.dataset.p];if(e.type==='checkbox')e.checked=!!v;else e.value=v??'';});if(name==='schedule')schedUI();if(name==='stripes')stripesUI();}
 async function loadSlotImgs(){
   const m=MODE,n=MODES[m].slots||0,tok=++SLOT_LOAD;SLOT_IMG.length=0;
   for(let i=0;i<n;i++){const d=await getIdb(slotKey(i,m));if(tok!==SLOT_LOAD)return;SLOT_IMG[i]=d?await loadImg(d).catch(()=>null):null;}
@@ -3923,6 +3946,7 @@ function drawProMode(ctx,st,T){
   const M=MODES[st.mode];if(ctx.canvas.id==='cv'){PRO_RECTS=[];SLOT_RECTS=[];}
   if(M.pro==='bars'){blendDraw(ctx,T,drawOuterRails);drawBars(ctx,st,T);return;}
   if(M.pro==='stagemap'){drawStageMap(ctx,st,T);blendDraw(ctx,T,drawOuterRails);return;}
+  if(M.pro==='stripes'){drawStripes(ctx,st,T);return;}
   drawPhoto(ctx,st.quote);blendDraw(ctx,T,drawOuterRails);
   if(M.pro==='preview')drawPreview(ctx,st,T);
   else if(M.pro==='entry')drawEntry(ctx,st,T);
@@ -4123,6 +4147,97 @@ function drawLive(ctx,st,T){
   xfE(ctx);
 }
 
+// winners stripes: "2026: Toyota x5, Hyundai" per season -> one line per rally. Line colours are the Stats Database's
+// driver colours for each team, one fixed colour per make (Citroën its 2013 yellow, Ford its 2022 purple, so they
+// stay apart from Toyota and Volkswagen); other makes take their badge colour, drivers a spare one.
+const STRIPE_COLS={toyota:'#d72b2a',hyundai:'#9ebcc9',volkswagen:'#0066cc',ford:'#660df5',citroen:'#ebc934',
+  lancia:'#ffffff',subaru:'#1b4f9e',mitsubishi:'#f05a00',peugeot:'#0091d5',skoda:'#4ba82e',seat:'#ff0066'};
+const STRIPE_SPARE=['#19ae65','#f2882b','#00bfff','#e85fae','#ffffff','#8a5a33','#b7e34b','#7d8385','#0a8f8f','#c9a6ff'];
+function stripeBadge(s){const f=fold(s),t=v=>v.replace(/[^a-z0-9]/g,''),g=t(f);   // whole names only, so a driver never picks up a brand
+  if(g==='vw')return 'volkswagen';
+  return g?BADGE_KEYS.find(k=>t(k)===g||t(fold(BADGES[k].name))===g||(BADGES[k].aka||[]).some(x=>t(fold(x))===g))||'':'';}
+function stripeCols(v){const o={};String(v||'').split(';').forEach(p=>{const i=p.lastIndexOf('=');if(i>0&&/^#[0-9a-f]{6}$/i.test(p.slice(i+1)))o[p.slice(0,i)]=p.slice(i+1);});return o;}
+function parseStripes(text,cols){
+  const own=stripeCols(cols),by={},lines=[],seas=[];let sp=0;
+  String(text||'').split(/\n/).forEach(l=>{
+    l=l.trim();if(!l)return;const m=l.match(/^([^:|]*)[:|](.*)$/),from=lines.length;
+    (m?m[2]:l).split(/[,;]/).forEach(w=>{w=w.trim();if(!w)return;const x=w.match(/^(.*\S)\s*[x×*]\s*(\d{1,3})$/i),name=x?x[1]:w,n=x?+x[2]:1,bd=stripeBadge(name),key=bd||fold(name).replace(/[=;]/g,'');
+      if(!key)return;
+      if(!by[key])by[key]={key,name,badge:bd,n:0,auto:STRIPE_COLS[bd]||(bd?BADGES[bd].bg[0]:STRIPE_SPARE[sp++%STRIPE_SPARE.length])};
+      const e=by[key];e.col=own[key]||e.auto;for(let i=0;i<n&&lines.length<3000;i++){lines.push(e);e.n++;}});
+    if(lines.length>from)seas.push({t:m?m[1].trim():'',a:from,b:lines.length});
+  });
+  return {lines,seas,by:Object.values(by).sort((a,b)=>b.n-a.n)};
+}
+function stripesUI(){   // a colour picker per winner
+  const q=k=>document.querySelector(`#proUI [data-pro="stripes"] [data-p="${k}"]`),box=$('stCols');box.innerHTML='';
+  const hex=c=>'#'+hexRgb(/^#/.test(c)?c:'#888888').map(v=>v.toString(16).padStart(2,'0')).join('');
+  parseStripes(q('lines').value,q('cols').value).by.forEach(e=>{
+    const d=document.createElement('label'),c=document.createElement('input'),r=document.createElement('button');
+    d.style.cssText='display:flex;align-items:center;gap:5px';c.type='color';c.style.width='34px';c.value=hex(e.col);r.type='button';r.textContent='Reset';
+    const set=v=>{const o=stripeCols(q('cols').value);if(v)o[e.key]=v;else delete o[e.key];q('cols').value=Object.entries(o).map(([k,x])=>k+'='+x).join(';');redraw();};
+    c.addEventListener('input',()=>set(c.value));r.onclick=ev=>{ev.preventDefault();set('');c.value=hex(e.auto);};
+    d.append(c,document.createTextNode(e.name),r);box.append(d);
+  });
+}
+function drawStripes(ctx,st,T){
+  const o={...PRO_DEFAULT.stripes,...(st.pro||{})},k=L.rowH/62,R=v=>Math.round(v*k),M=R(37),q=st.quote;
+  if(o.pic)drawPhoto(ctx,q);
+  ctx.fillStyle=`rgba(0,10,9,${(o.fade||0)/100})`;if(CLEAN)ctx.fillRect(0,0,W,H);else ctx.fillRect(0,L.panel[0],W,L.panel[1]-L.panel[0]);
+  if(CLEAN&&o.bars){const h=R(27);
+    blendDraw(ctx,T,(c,t)=>[0,H-h].forEach(y=>{c.fillStyle=vgrad(c,y,y+h,[[0,t.strip[0]],[1,t.strip[1]]]);c.fillRect(0,y,W,h);}));
+    if(FMT!=='story'){const f=L.frame;L={...L,frame:[f[0]+h,f[1]-h],panel:[L.panel[0]+h,L.panel[1]-h]};}}   // the logo and handle stay inside the bars
+  const D=parseStripes(o.lines,o.cols),fr=L.frame||L.panel,lp=q.logoPos||'header',lg=PS_IMG[st.logo]||PS_IMG.media;
+  // the line above shares its row with a logo on the right; any other logo or tag there pushes it down
+  const tr=lg&&(CLEAN?['header','footer','pic-tr'].includes(lp):lp==='pic-tr'),tag=!!((st.brand||{}).tag||'').trim()&&(CLEAN||!q.showHead||st.brand.tagPos!=='header'),bug=/^t/.test((st.brand||{}).bug||'');
+  const share=!tag&&!bug&&lp!=='pic-tl',lh=(st.logo==='icon'?96:62)*k*(q.logoSize||1),lw=tr&&lg?lh*lg.width/lg.height+R(46):0;
+  let top=share?fr[0]+R(24):Math.max(L.panel[0],fr[0]+R(96))+R(6);
+  const kt=(o.kicker||'').trim().toLocaleUpperCase(),tt=(o.head||'').trim().toLocaleUpperCase();
+  const row=share&&tr?Math.max(R(62),lh):R(34);
+  if(kt){let z=R(27);const room=W-M*2-(share?lw:0);while(z>10&&twOf(kt,z,700,z*.17)>room)z--;
+    const w=twOf(kt,z,700,z*.17),cy=top+(share&&tr?Math.min(row,R(62))/2:row/2);xfB(ctx,'stKick','Line above',M,cy-z*.45,w,z*.9);proText(ctx,kt,M,cy+2*k,z,{ls:z*.17,base:'middle',ink:tk(T,'hl')[1][1]});xfE(ctx);}
+  if(kt||(share&&tr))top+=row+R(18);
+  if(tt){let z=Math.round(Math.min(113*k,H*.11));while(z>20&&twOf(tt,z)>W-M*2)z--;const c=Math.round(z*.72),w=twOf(tt,z);
+    xfB(ctx,'stHead','Title',M,top,w,c);if(o.glitch)drawGlitchTitle(ctx,tt,M,top+c,z,'#ffffff',200);else proText(ctx,tt,M,top+c,z);xfE(ctx);top+=c+R(34);}
+  let bot=L.panel[1]-R(FMT==='wide'||FMT==='screen'?16:20);const n=D.lines.length;if(!n)return;
+  // totals: tall cards for up to five winners on upright posts, otherwise one-line cells
+  if(o.legend){
+    const m=D.by.length,up=H>W,tall=up&&m<=5,g=R(11),cols=tall?m:Math.min(m,up?3:m>10?6:5),rows=Math.ceil(m/cols),aw=W-M*2,cw=(aw-(cols-1)*g)/cols;
+    const ch=tall?R(149):Math.round(Math.max(20*k,Math.min(56*k,(H*.24-(rows-1)*g)/rows))),hh=rows*ch+(rows-1)*g,y0=bot-hh,u=(o.unit||'').trim();
+    const fit=(t,z,w,wt)=>{while(z>8&&twOf(t,z,wt)>w)z--;return z;};
+    xfB(ctx,'stTot','Totals',M,y0,aw,hh);
+    D.by.forEach((e,i)=>{
+      const inRow=Math.min(cols,m-Math.floor(i/cols)*cols),x=M+(i%cols)*(cw+g)+(rows>1&&inRow<cols?(cols-inRow)*(cw+g)/2:0),y=y0+Math.floor(i/cols)*(ch+g),v=String(e.n);
+      cell(ctx,x,y,cw,ch,T.dark,T);ctx.fillStyle=e.col;
+      if(tall){const p=R(10),tw=e.badge?R(79):0,th=R(53),cy=y+R(23)+th/2;ctx.fillRect(x,y,cw,R(12));
+        if(tw)drawTile(ctx,x+p,y+R(23),tw,th,e.badge,T);
+        proText(ctx,v,x+cw-p,cy+2*k,fit(v,R(47),cw-p*3-tw),{align:'right',base:'middle',shadow:false});
+        const uz=R(17),uw=u?twOf(u,uz,400)+R(8):0;
+        proText(ctx,e.name,x+p,y+R(113),fit(e.name,R(24),cw-p*2-uw),{base:'middle',shadow:false});
+        if(u)proText(ctx,u,x+cw-p,y+R(114),uz,{align:'right',base:'middle',shadow:false,w:400,ink:'rgba(255,255,255,.75)'});
+      }else{const bw=Math.round(ch*.16),tw=e.badge?Math.round(ch*TILE_W/62):0,p=Math.round(ch*.2);ctx.fillRect(x,y,bw,ch);
+        if(tw)drawTile(ctx,x+bw,y,tw,ch,e.badge,T);
+        const vz=Math.round(ch*.58),vw=twOf(v,vz);proText(ctx,v,x+cw-p,y+ch/2+2*k,vz,{align:'right',base:'middle',shadow:false});
+        proText(ctx,e.name,x+bw+tw+p,y+ch/2+2*k,fit(e.name,Math.round(ch*.42),cw-bw-tw-vw-p*3),{base:'middle',shadow:false});}
+    });
+    xfE(ctx);bot=y0-R(tall?24:16);
+  }
+  const yrs=o.years&&D.seas.some(s=>s.t),yh=yrs?R(38):0,y1=bot-yh,hS=y1-top;if(hS<20)return;
+  // whole export pixels per line where they fit, so every line is equally wide and sharp
+  const a=ctx.getTransform().a||1,full=W-24,pw=Math.floor(full*a/n),even=pw>=1&&pw*n>=full*a*.9,wd=even?pw*n/a:full,x0=Math.round((W-wd)/2*a)/a,X=i=>x0+Math.round(i*wd/n*a)/a;
+  xfB(ctx,'stLines','Lines',x0,top,wd,y1-top+yh);
+  ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(x0-R(4),top-R(4),wd+R(8),hS+R(8));
+  for(let i=0;i<n;){let j=i+1;while(j<n&&D.lines[j]===D.lines[i])j++;ctx.fillStyle=D.lines[i].col;ctx.fillRect(X(i),top,X(j)-X(i),hS);i=j;}
+  if(yrs){const z=R(21),min=R(11),room=s=>X(s.b)-X(s.a)-R(5),fz=(t,w)=>{let v=z;while(v>min&&twOf(t,v)>w)v--;return twOf(t,v)>w?0:v;};
+    // full labels; when most don't fit, '13 style; then every 2nd, 3rd...
+    const sh=t=>/^(19|20)\d\d$/.test(t)?'’'+t.slice(2):t,ok=f=>D.seas.filter(s=>fz(f(s.t),room(s))).length>=D.seas.length*.9;
+    let f=t=>t,step=1;if(!ok(f)){f=sh;if(!ok(f)){const need=Math.max(...D.seas.map(s=>twOf(f(s.t),min+R(2))))+R(6);step=Math.max(2,Math.ceil(need/(wd/D.seas.length)));}}
+    D.seas.forEach((s,i)=>{const xa=X(s.a),xb=X(s.b),last=i===D.seas.length-1;ctx.fillStyle='rgba(255,255,255,.65)';
+      if(i%step===0)ctx.fillRect(xa,y1+R(9),Math.max(1,R(1.4)),R(26));if(last)ctx.fillRect(xb-Math.max(1,R(1.4)),y1+R(9),Math.max(1,R(1.4)),R(26));
+      if(i%step)return;const t=f(s.t);if(step>1){if(xa+twOf(t,min+R(2))+R(4)<=x0+wd)proText(ctx,t,xa+R(5),y1+R(23),min+R(2),{base:'middle',shadow:false});return;}
+      const v=fz(t,room(s))||fz(sh(t),room(s));if(v)proText(ctx,fz(t,room(s))?t:sh(t),(xa+xb)/2+1,y1+R(23),v,{align:'center',base:'middle',shadow:false});});}
+  xfE(ctx);
+}
 // season calendar as cards (the F1 / WRC season-launch posts): flag and round, the rally, its dates and, once it
 // has run, the winner with the car's tile; the highlighted row (the next round) is gold
 function drawCalendar(ctx,st,T){
@@ -5447,7 +5562,7 @@ async function colExport(scale){
 document.querySelector('#proUI [data-pro="signing"] [data-p="slabCol"]').addEventListener('input',()=>{document.querySelector('#proUI [data-pro="signing"] [data-p="slab"]').value='custom';});$('xtabUI').addEventListener('change',()=>redraw());
   $('brandUI').addEventListener('input',()=>{brandUI();redraw();});$('brandUI').addEventListener('change',()=>redraw());
   // preview / head to head / podium / driver card: settings, picture places, dragging
-  $('proUI').addEventListener('input',e=>{if(e.target.dataset.p!==undefined)redraw();});
+  $('proUI').addEventListener('input',e=>{if(e.target.dataset.p==='lines')stripesUI();if(e.target.dataset.p!==undefined)redraw();});
   $('proUI').addEventListener('change',e=>{const t=e.target;if(t.dataset.slot!==undefined){setSlotPhoto(+t.dataset.slot,t.files[0]);t.value='';}else if(t.dataset.p!==undefined){if(t.dataset.p==='listStyle')schedUI();redraw();}});
   $('proUI').addEventListener('click',e=>{const b=e.target.closest('[data-slotdel]');if(b)clearSlot(+b.dataset.slotdel);});
   $('proReset').onclick=()=>{xfPush();PRO_OFF={};XF[FMT]={};XF_SEL=null;redraw();toast('Everything is back in place.',true);};

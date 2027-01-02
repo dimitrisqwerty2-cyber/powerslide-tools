@@ -472,7 +472,9 @@ def import_doc(path):
         if el.xpath('.//w:br[@w:type="page"]') and not para_text(el).strip():
             page_break()
             continue
-        for rid in blips(el):
+        icons = [icon_of(doc, rid) for rid in blips(el)]
+        title_flag = icons[0][2] if len(icons) == 1 and icons[0] and icons[0][0] == 'flag' and all_bold(el) and keep_next(el) and para_text(el).strip() else ''
+        for rid in blips(el) if not title_flag else []:
             flush()
             try:
                 ext = el.xpath('.//wp:extent/@cx')
@@ -528,6 +530,8 @@ def import_doc(path):
                 title_done = True
                 blocks.append({'type': 'title' if size >= 16 else 'heading', 'html': para_html(el, skip_bold=True),
                                'size': size, 'align': jc(el) if jc(el) != 'justify' else 'center'})
+                if title_flag:
+                    blocks[-1]['flag'] = title_flag
             elif all_bold(el) and len(t) < 70 and (size >= 12 or t.isupper()):
                 flush()
                 kind = 'title' if not title_done and not any(b['type'] in ('title', 'heading') for b in blocks) else 'heading'
@@ -602,6 +606,8 @@ def blank_template(project):
     """same sections and table layouts, with the rally-specific content emptied"""
     import copy
     p = copy.deepcopy(project)
+    if p.pop('blank', None):   # the page has emptied it already (blankDoc in index.html), keeping the line-up
+        return p
     out, cards = [], 0
     for b in p['blocks']:
         t = b['type']

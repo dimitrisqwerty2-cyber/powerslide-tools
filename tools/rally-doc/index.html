@@ -7,7 +7,10 @@
 <script src="static/flags.js"></script>
 <script src="static/badges.js"></script>
 <script src="static/spelling.js"></script>
-<script src="static/history.js?v=20261216a"></script>
+<script src="static/history.js?v=20270102a"></script>
+<script src="static/wrcstats.js?v=20270102d"></script>
+<script src="static/dblink.js?v=20270102d"></script>
+<script src="static/standard.js?v=20270102d"></script>
 <style>
 @font-face{font-family:'WRC Roman Web';src:url(static/wrc-roman.ttf)}
 @font-face{font-family:'WRC Bold Web';src:url(static/wrc-bold.ttf)}
@@ -96,6 +99,7 @@ svg{display:block}
 .ed:focus{background:#fff8f2}
 .t-title{font-family:'WRC Bold Web',sans-serif;padding:6pt 0 10pt}
 .t-head{font-family:'WRC Bold Web',sans-serif;padding:10pt 0 4pt}
+.t-flag{display:flex;align-items:center;gap:6pt}.t-flag .ed{min-width:1em}.t-flag .flag{margin-bottom:4pt}
 .t-text{line-height:1.3;padding-bottom:2pt}
 .t-text>div{margin-bottom:6pt}
 .facts{padding:2pt 0}
@@ -290,6 +294,10 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .lcard.tpl .ic{background:var(--accent-soft);color:var(--accent)}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1b1e24;color:#fff;padding:9px 16px;border-radius:9px;font-size:13px;display:none;z-index:60;box-shadow:0 8px 24px #0003}
 #toast.err{background:var(--bad)}
+.elt{width:100%;border-collapse:collapse;font-size:12.5px}
+.elt th{position:sticky;top:0;background:#f4f5f7;text-align:left;padding:6px 8px;z-index:1}
+.elt td{border-top:1px solid var(--line);padding:3px 8px;vertical-align:middle}
+.elt .inp{padding:4px 7px;min-width:0}
 </style>
 </head>
 <body>
@@ -431,7 +439,7 @@ async function webExportDialog(){
     $('#xGo').disabled = true; $('#xRes').textContent = 'Building the document…';
     try{
       const flags = {}, style = D.settings.flagStyle || 'tile', used = new Set();
-      D.blocks.forEach(b => { if(b.type === 'table') b.rows.forEach(r => r.forEach(c => c.flag && used.add(c.flag))); if(b.type === 'driver'){ b.drvFlag && used.add(b.drvFlag); b.coFlag && used.add(b.coFlag); } });
+      D.blocks.forEach(b => { if(b.type === 'table') b.rows.forEach(r => r.forEach(c => c.flag && used.add(c.flag))); if(b.type === 'title' && b.flag) used.add(b.flag); if(b.type === 'driver'){ b.drvFlag && used.add(b.drvFlag); b.coFlag && used.add(b.coFlag); } });
       for(const c of used) flags[c] = await flagPNG(c, style);
       const badges = {};
       for(const b of D.blocks) if(b.type === 'driver' && b.brand && !badges[b.brand]) badges[b.brand] = await badgePNG(b.brand);
@@ -664,8 +672,8 @@ const PRESETS = {
       ['18','JP','toyota','Takamoto Katsuta',['Croatia Rally 2026','EKO Acropolis Rally 2026','Rally Chile BIOBÍO 2026','Rally Chile BIOBÍO 2026','Rally Islas Canarias 2026','Central European Rally 2024']],
       ['22','LV','ford','Mārtiņš Sesks',['','','Delfi Rally Estonia 2026','Secto Rally Finland 2026','Rally Saudi Arabia 2025','']],
       ['33','GB-WLS','toyota','Elfyn Evans',['FORUM8 Rally Japan 2026','Secto Rally Finland 2026','Rally Chile BIOBÍO 2026','Croatia Rally 2026','Rally Chile BIOBÍO 2026','Secto Rally Finland 2026']],
-      ['55','GB-NIR','ford','Josh McErlean',['','','Rally Chile BIOBÍO 2026','Delfi Rally Estonia 2026','','']],
-      ['95','GB-NIR','ford','Jon Armstrong',['','','Delfi Rally Estonia 2026','Rally Chile BIOBÍO 2026','','']],
+      ['55','IE','ford','Josh McErlean',['','','Rally Chile BIOBÍO 2026','Delfi Rally Estonia 2026','','']],
+      ['95','IE','ford','Jon Armstrong',['','','Delfi Rally Estonia 2026','Rally Chile BIOBÍO 2026','','']],
       ['99','SE','toyota','Oliver Solberg',['Rally Chile BIOBÍO 2026','Rally Chile BIOBÍO 2026','Rally Chile BIOBÍO 2026','EKO Acropolis Rally 2026','Rally Chile BIOBÍO 2026','Rally Chile BIOBÍO 2026']]]),
   lastsTeams: () => lastsGrid('CONSTRUCTOR LASTS', false, ['Last Win','Last Podium','Last Points','Last DNF/SR','Last Rally Led','Last 1-2 Finish'], [
       [null,'JP','toyota','Toyota Gazoo Racing WRT',['Rally Chile BIOBÍO 2026','Rally Chile BIOBÍO 2026','Rally Chile BIOBÍO 2026','Rally Chile BIOBÍO 2026','Rally Chile BIOBÍO 2026','Rally Chile BIOBÍO 2026']],
@@ -681,9 +689,9 @@ const PRESETS = {
       ['6','18','JP','toyota','Takamoto Katsuta',['7','2','1','1','4','5','4','3','21','6','RET','36',''],'163'],
       ['7','11','BE','hyundai','Thierry Neuville',['5','7','12','RET','6','1','6','2','4','5','37','RET',''],'129'],
       ['8','20','NZ','hyundai','Hayden Paddon',['11','','','3','','','7','','','','2','',''],'38'],
-      ['9','55','GB-NIR','ford','Josh McErlean',['RET','9','RET','15','8','18','10','6','43','7','6','7',''],'35'],
+      ['9','55','IE','ford','Josh McErlean',['RET','9','RET','15','8','18','10','6','43','7','6','7',''],'35'],
       ['10','4','FI','hyundai','Esapekka Lappi',['','6','4','','','','','','8','RET','','6',''],'33'],
-      ['14','95','GB-NIR','ford','Jon Armstrong',['RET','8','15','32','11','RET','8','20','9','46','RET','33',''],'16'],
+      ['14','95','IE','ford','Jon Armstrong',['RET','8','15','32','11','RET','8','20','9','46','RET','33',''],'16'],
       ['16','22','LV','ford','Mārtiņš Sesks',['','35','','','','9','','8','7','42','','',''],'12'],
       ['18','6','ES','hyundai','Dani Sordo',['','','','','7','8','','RET','','','','',''],'10'],
       ['-','13','LU','ford','Grégoire Munster',['RET','','','','','','','','','','','',''],'0'],
@@ -744,8 +752,8 @@ const TEAM_HIST = {season:2026, from:2006, rows:[
   ['18','JP','toyota','Takamoto Katsuta',[[2019,2026,'Toyota']]],
   ['20','NZ','hyundai','Hayden Paddon',[[2013,2013,'Qatar',2],[2014,2018,'Hyundai'],[2019,2019,'WRC2'],[2022,2022,'WRC2'],[2023,2024,'ERC'],[2026,2026,'Hyundai']]],
   ['33','GB-WLS','toyota','Elfyn Evans',[[2013,2013,'Qatar',2],[2014,2015,'M-Sport'],[2016,2016,'WRC2'],[2017,2019,'M-Sport'],[2020,2026,'Toyota']]],
-  ['55','GB-NIR','ford','Josh McErlean',[[2025,2026,'M-Sport']]],
-  ['95','GB-NIR','ford','Jon Armstrong',[[2026,2026,'M-Sport']]],
+  ['55','IE','ford','Josh McErlean',[[2025,2026,'M-Sport']]],
+  ['95','IE','ford','Jon Armstrong',[[2026,2026,'M-Sport']]],
   ['99','SE','toyota','Oliver Solberg',[[2021,2021,'2C'],[2022,2022,'Hyundai'],[2023,2024,'WRC2'],[2025,2026,'Toyota',4]]]],
   notes:['Sébastien Ogier and Dani Sordo competed for both Citroën and Citroën Junior in the 2010 season.', 'Hayden Paddon and Elfyn Evans competed in just one event each for Qatar WRT in the 2013 season.',
     'Adrien Fourmaux competed in just one event for M-Sport Ford in the 2023 season.', 'Oliver Solberg competed in just one event for Toyota in the 2025 season.',
@@ -754,19 +762,20 @@ const TEAM_HIST = {season:2026, from:2006, rows:[
 const TEAM_HIST_27 = {season:2027, from:2011, cls:'WRC1', rows:[
   ['5','FI','toyota','Sami Pajari',[[2024,2027,'Toyota']]],
   ['7','EE','ford','Robert Virves',[[2027,2027,'M-Sport']]],
-  ['8','EE','gr','Ott Tänak',[[2011,2012,'M-Sport'],[2014,2017,'M-Sport',1],[2018,2019,'Toyota'],[2020,2022,'Hyundai'],[2023,2023,'M-Sport'],[2024,2025,'Hyundai'],[2027,2027,'Gazoo Racing']]],
-  ['18','JP','gr','Takamoto Katsuta',[[2019,2026,'Toyota',2],[2027,2027,'Gazoo Racing']]],
+  ['8','EE','gr','Ott Tänak',[[2011,2012,'M-Sport',1],[2014,2017,'M-Sport',2],[2018,2019,'Toyota'],[2020,2022,'Hyundai'],[2023,2023,'M-Sport'],[2024,2025,'Hyundai'],[2027,2027,'Gazoo Racing']]],
+  ['18','JP','gr','Takamoto Katsuta',[[2019,2026,'Toyota',3],[2027,2027,'Gazoo Racing']]],
   ['21','FR','lancia','Yohan Rossel',[[2027,2027,'Lancia']]],
   ['25','EE','ford','Romet Jürgenson',[[2027,2027,'M-Sport']]],
   ['27','FR','rallyone','Léo Rossel',[[2027,2027,'Project Rally One']]],
   ['29','FR','rallyone','Stéphane Lefebvre',[[2015,2017,'Citroën'],[2018,2024,'WRC2'],[2027,2027,'Project Rally One']]],
-  ['33','GB-WLS','toyota','Elfyn Evans',[[2013,2013,'Qatar',3],[2014,2015,'M-Sport'],[2016,2016,'WRC2'],[2017,2019,'M-Sport'],[2020,2027,'Toyota']]],
-  ['55','GB-NIR','ford','Josh McErlean',[[2025,2027,'M-Sport']]],
+  ['33','GB-WLS','toyota','Elfyn Evans',[[2013,2013,'Qatar',4],[2014,2015,'M-Sport'],[2016,2016,'WRC2'],[2017,2019,'M-Sport'],[2020,2027,'Toyota']]],
+  ['55','IE','ford','Josh McErlean',[[2025,2027,'M-Sport']]],
   ['69','FI','gr','Kalle Rovanperä',[[2020,2025,'Toyota'],[2027,2027,'Gazoo Racing']]],
   ['77','BG','lancia','Nikolay Gryazin',[[2027,2027,'Lancia']]],
-  ['95','GB-NIR','ford','Jon Armstrong',[[2026,2027,'M-Sport']]],
-  ['99','SE','toyota','Oliver Solberg',[[2021,2021,'2C'],[2022,2022,'Hyundai'],[2023,2024,'WRC2'],[2025,2027,'Toyota',4]]]],
-  notes:['Ott Tänak competed for both M-Sport Ford and DMACK in the 2014 season, and for DMACK in the 2016 season.', 'Takamoto Katsuta competed in two rounds of the 2019 season with Tommi Mäkinen Racing.',
+  ['95','IE','ford','Jon Armstrong',[[2026,2027,'M-Sport']]],
+  ['99','SE','toyota','Oliver Solberg',[[2021,2021,'2C'],[2022,2022,'Hyundai'],[2023,2024,'WRC2'],[2025,2027,'Toyota',5]]]],
+  notes:['Ott Tänak competed only in the 2011 season finale with a Ford Fiesta RS WRC. For the previous rounds in the 2011 season, he drove a Ford Fiesta S2000 in SWRC.',
+    'Ott Tänak competed for both M-Sport Ford and DMACK in the 2014 season, and for DMACK in the 2016 season, all in a Ford Fiesta RS WRC.', 'Takamoto Katsuta competed in two rounds of the 2019 season with Tommi Mäkinen Racing, in a Toyota Yaris WRC.',
     'Elfyn Evans competed in just one event for Qatar WRT in the 2013 season.', 'Oliver Solberg competed in just one event for Toyota in the 2025 season.']};
 function teamHistGrid(T){
   const G = 'E7E6E6', years = Array.from({length:T.season - T.from + 1}, (_, i) => T.from + i);
@@ -895,18 +904,22 @@ function paginate(){
   }
   // 2) flow
   const out = []; let land = !!D.settings.landscape, y = 0, factNo = 1;
-  const H = () => PAGE_H[land] * 0.97;
-  const brk = () => { out.push({id:uid(), type:'pagebreak', auto:true, landscape:land}); y = 0; };
+  const H = () => PAGE_H[land] * (land ? 0.98 : 0.97);
+  let cards = 0; const two = D.settings.twoCards === true;   // the standard layout: never more than two driver cards on a page. Those breaks are real ones in Word too
+  const brk = b => { const p = out[out.length - 1]; out.push({id:uid(), type:'pagebreak', auto:true, landscape:land, ...(two && b && b.type === 'driver' && p && p.type === 'driver' ? {hard:true} : {})}); y = cards = 0; };
   for(let i = 0; i < flat.length; i++){
     let b = flat[i];
-    if(b.type === 'pagebreak'){ out.push(b); land = b.landscape === undefined ? land : !!b.landscape; y = 0; continue; }
+    if(b.type === 'pagebreak'){ out.push(b); land = b.landscape === undefined ? land : !!b.landscape; y = cards = 0; continue; }
+    if(b.type === 'driver' && two){ if(cards === 2) brk(b); cards++; }
     if(b.type === 'facts' && b.start) factNo = +b.start;
     if(b.type === 'facts' && !b.start){ b.start = factNo; }
     let m = measure(b, land, factNo);
     // headings and titles keep with the next block
     if((b.type === 'heading' || b.type === 'title') && y > 0 && flat[i + 1] && flat[i + 1].type !== 'pagebreak'){
-      const nm = measure(flat[i + 1], land, factNo);
-      const need = m.h + (nm.parts ? nm.parts[0] : nm.h);
+      let j = i + 1, need = m.h;   // a heading under a heading belongs to the same table
+      while((flat[j].type === 'heading' || flat[j].type === 'title') && flat[j + 1] && flat[j + 1].type !== 'pagebreak') need += measure(flat[j++], land, factNo).h;
+      const nm = measure(flat[j], land, factNo);
+      need += nm.parts ? nm.parts[0] : nm.h;
       if(y + need > H()) brk();
     }
     while(true){
@@ -930,7 +943,7 @@ function paginate(){
         b = rest; m = measure(b, land, rest.start || factNo);
         continue;
       }
-      brk();
+      brk(b); if(b.type === 'driver') cards = 1;
     }
     if(b.type === 'facts') factNo = (+b.start || factNo) + b.items.length;
   }
@@ -959,7 +972,7 @@ document.addEventListener('focusout', e => {
   setTimeout(() => {
     if(document.activeElement && document.activeElement.closest && document.activeElement.closest('#pages .ed')) return;
     const before = JSON.stringify(D.blocks.map(b => [b.id, b.type, b.items && b.items.length]));
-    const synced = syncCardTables(D), tidied = D.blocks.filter(tidyHist).length;
+    const filled = dbAutoCards(D), synced = syncCardTables(D) || filled, tidied = D.blocks.filter(tidyHist).length;
     if(tidied) S.cell = null;
     paginate();
     if(synced || tidied || JSON.stringify(D.blocks.map(b => [b.id, b.type, b.items && b.items.length])) !== before){ render(); dirty(); }
@@ -993,6 +1006,7 @@ const LABEL = {title:'Title', heading:'Heading', text:'Text', facts:'Facts', ima
 function blockHTML(b, factNo){
   switch(b.type){
     case 'title': case 'heading':
+      if(b.flag) return `<div class="t-flag" style="justify-content:${{left:'flex-start', right:'flex-end'}[b.align] || 'center'}">${ed(b, 'html', b.html, b.type === 'title' ? 't-title' : 't-head', 'Title', `font-size:${b.size}pt;text-align:${b.align}`)}${flagImg(b.flag, `style="height:${b.size * .78}pt;width:auto"`)}</div>`;
       return ed(b, 'html', b.html, b.type === 'title' ? 't-title' : 't-head', 'Title', `font-size:${b.size}pt;text-align:${b.align}`);
     case 'text':
       return ed(b, 'html', b.html, 't-text', 'Type text…', `font-size:${b.size}pt;text-align:${b.align}`);
@@ -1121,20 +1135,21 @@ function inspector(){
       sec('Header', fld('Left', `<input class="inp" data-set="headerLeft" value="${esc(st.headerLeft)}">`) + fld('Right', `<input class="inp" data-set="headerRight" value="${esc(st.headerRight)}">`)) +
       sec('Footer', fld('Name', `<input class="inp" data-set="footer" value="${esc(st.footer)}">`) +
         `<div class="row"><button class="sbtn" data-act="footerLogo">Change logo</button>${st.footerLogo ? '<button class="sbtn dng" data-act="footerLogoOff">Remove</button>' : ''}</div>`) +
-      sec('Page breaks', seg('autoBreaks', D.settings.autoBreaks === false ? 0 : 1, [[1,'Automatic'],[0,'Manual only']]) +
+      sec('Page breaks', seg('autoBreaks', D.settings.autoBreaks === false ? 0 : 1, [[1,'Automatic'],[0,'Manual only']]) + (D.settings.autoBreaks === false ? '' : seg('twoCards', D.settings.twoCards ? 1 : 0, [[1,'Two cards a page'],[0,'As many as fit']])) +
         `<div class="muted" style="margin-top:6px">Automatic breaks pages when they are full; long facts lists and text carry on to the next page.</div>`) +
       sec('First page', seg('firstOrient', D.settings.landscape ? 1 : 0, [[0,'Portrait'],[1,'Landscape']]) +
         `<div style="margin-top:8px">${seg('coverHeader', D.settings.coverHeader === false ? 0 : 1, [[0,'No header on cover'],[1,'Header on cover']])}</div>`) +
       sec('Rally', `<div class="row"><button class="sbtn acc" data-act="rallyLoad">Use a rally from the library…</button><button class="sbtn" data-act="rallySave">Save this rally</button></div>`) +
-      sec('Templates', `<div class="row"><button class="sbtn acc" data-act="rtSave">Save as rally template…</button><button class="sbtn" data-act="tplSave">Make this the standard layout</button></div><div class="muted" style="margin-top:6px">A rally template is this whole document, ready to start the next edition from (<b>New</b> in the top bar). The standard layout keeps the sections with the content emptied.</div>`) +
-      sec('Stats tables', `<div class="row"><button class="sbtn acc" data-act="statsUpd">Update stats tables</button><button class="sbtn" data-act="atDrvUpd">Update all-time drivers only</button></div><div class="muted" style="margin-top:6px">Refills <b>past winners</b>, <b>results</b> and <b>starting positions in this rally</b> for this document's rally, and puts in the latest <b>lasts</b> (as of Sardegna 2026) and <b>all-time</b> tables (drivers from juwra.com${HIST.alltime && HIST.alltime.updated ? ', ' + HIST.alltime.updated : ''}, the top of each list plus this document's drivers; constructors as of Sardegna 2026), with flags and logos.</div>`) +
+      sec('Templates', `<div class="row"><button class="sbtn acc" data-act="rtSave">Save as rally template…</button><button class="sbtn" data-act="tplSave">Make this the standard layout</button><button class="sbtn" data-act="stdArr">Arrange this like the standard</button></div><div class="muted" style="margin-top:6px">A rally template is this whole document, ready to start the next edition from (<b>New</b> in the top bar). The standard layout is what new projects start with: its sections, driver line-up and championship tables, the rest emptied.</div>`) +
+      sec('Results database', dbPanel()) +
+      sec('Stats tables', `<div class="row"><button class="sbtn" data-act="statsUpd">Update stats tables</button><button class="sbtn" data-act="atDrvUpd">Update all-time drivers only</button></div><div class="muted" style="margin-top:6px">Refills <b>past winners</b>, <b>results</b> and <b>starting positions in this rally</b> for this document's rally, and puts in the latest <b>lasts</b> (as of Sardegna 2026) and <b>all-time</b> tables (drivers from juwra.com${HIST.alltime && HIST.alltime.updated ? ', ' + HIST.alltime.updated : ''}, the top of each list plus this document's drivers; constructors as of Sardegna 2026), with flags and logos.</div>`) +
       sec('Flags', fld('Style', seg('flagStyle', st.flagStyle || 'tile', [['tile','Graphic package'],['flat','Plain']])) +
         `<div class="muted">Graphic package = the tilted, glossy tiles from your points template.</div>`) +
       sec('', `<div class="muted">Click any block on the page to edit its options here. Select text to get bold, superscript and colours. Type straight onto the page.<br><br>Shortcuts: <span class="kbd">Ctrl+Z</span> undo, <span class="kbd">Ctrl+V</span> pastes a picture as a new block, <span class="kbd">Del</span> removes the selected block.</div>`);
   } else {
     h = `<div class="ih">${LABEL[b.type]} <span class="tag">selected</span></div>`;
     if(b.type === 'title' || b.type === 'heading' || b.type === 'text'){
-      h += sec('Text', fld('Size', seg('size', b.size, (b.type === 'text' ? [8,9,10,11,12] : [12,14,16,18,22,26]).map(v => [v, v]))) + fld('Alignment', seg('align', b.align, ALIGNS)));
+      h += sec('Text', fld('Size', seg('size', b.size, (b.type === 'text' ? [8,9,10,11,12] : [12,14,16,18,22,26]).map(v => [v, v]))) + fld('Alignment', seg('align', b.align, ALIGNS)) + (b.type === 'title' ? fld('Flag', flagBtn('flagTitle', b.flag)) : ''));
     }
     if(b.type === 'facts'){
       h += sec('Facts list', fld('Numbering starts at', `<input class="inp" type="number" min="1" data-bset="start" value="${b.start||1}" style="width:90px">`) +
@@ -1169,6 +1184,7 @@ function inspector(){
         sec('Car number', fld('Box colour', swatches(b.numFill, 'numFill', {list:['000000','FC4C01','C00000','1F4E79','7030A0','FFFFFF']})) +
           fld('Number colour', swatches(b.numColor, 'numColor', {list:['FFD400','FFFFFF','000000','FC4C01']}))) +
         sec('Library', `<div class="row"><button class="sbtn acc" data-act="drvSave">Save card to library</button><button class="sbtn" data-act="drvLoad">Fill from library…</button></div><div class="muted" style="margin-top:6px">Keeps the whole card — number, flags, logo, colours, info lines, results rows and write-up — under <b>Drivers</b> in the left panel. Saving the same driver again updates it.</div>`) +
+        (DBL.on ? sec('Results database', `<div class="row"><button class="sbtn acc" data-act="dbCard">Fill from the database</button></div><div class="muted" style="margin-top:6px">Starts, wins, podiums, stage wins, points, the last four rallies, this rally's last four editions, the championship position and the age.</div>`) : '') +
         sec('Results headers', fld('Fill', swatches(b.headFill, 'headFill', {list:['FC4C02','F8CBAD','E7E6E6','D9E1F2','FFFFFF']})));
     }
     if(b.type === 'table') h += tableInspector(b);
@@ -1485,16 +1501,24 @@ async function inspAct(act, v, el){
     case 'infoDel': return C_(() => b.rows.length > 1 && b.rows.pop());
     case 'numFill': case 'numColor': case 'headFill': return C_(() => b[act] = v || '000000');
     case 'brand': { const k = await pickBadge(b.brand); if(k !== null) C_(() => b.brand = k); return; }
+    case 'flagTitle': { const c = await pickFlag(b.flag, docRally(D)); if(c !== null) C_(() => b.flag = c); return; }
     case 'flagDrv': { const c = await pickFlag(b.drvFlag, b.drv); if(c !== null) C_(() => { b.drvFlag = c; b.drvFlagManual = true; }); return; }
     case 'flagCo': { const c = await pickFlag(b.coFlag, b.co); if(c !== null) C_(() => { b.coFlag = c; b.coFlagManual = true; }); return; }
+    case 'dbAll': return dbUpdateAll();
+    case 'stdArr': return stdArrange();
+    case 'dbTables': return dbAddAll();
+    case 'dbFile': return dbChoose();
+    case 'dbForget': return dbForget();
+    case 'dbCard': return dbUpdateCard(b);
+    case 'elImport': return entryDialog();
     case 'drvSave': return saveDriverToLib(b);
     case 'drvLoad': return libraryDialog('drivers');
     case 'rallyLoad': return libraryDialog('rallies');
     case 'rallySave': return saveRallyToLib();
-    case 'tplSave': if(!confirm('Make the layout of “' + NAME + '” the standard layout for new projects? (The content is emptied in the copy, not here.)')) return; await api('/api/template', {doc:D}); return toast('The standard layout now starts like ' + NAME);
+    case 'tplSave': if(!confirm('Make the layout of “' + NAME + '” the standard layout for new projects? Its driver cards and championship tables become the line-up. (The rest is emptied in the copy, not here.)')) return; await api('/api/template', {doc:{...blankDoc(D), blank:1}}); await loadStd(); return toast('The standard layout now starts like ' + NAME);
     case 'rtSave': return saveRallyTplDialog(D, titleCase(rallyOf(D)) || NAME);
     case 'statsUpd': {
-      const rid = rallyId(docRally(D)), nm = rid ? HIST.rallies[rid].name : '';
+      const RH = rallyHist(D), nm = RH ? RH.name : '';
       if(!confirm((nm ? `Fill the past winners, results and starting-position tables with ${nm}'s history` : 'This document\'s rally isn\'t in the history (set the header to the rally name)') + ', and replace the lasts and all-time tables with the latest ones?')) return;
       let r; commit(() => { r = fillStats(D, {force:true}); });
       return toast(r.done.length ? 'Updated ' + [...new Set(r.done)].join(', ') + (r.rally ? ' — ' + r.rally + (r.years.length ? ' ' + r.years[0] + '–' + r.years[r.years.length - 1] : '') : '') : 'No stats tables found in this document', !r.done.length);
@@ -1515,6 +1539,7 @@ async function inspAct(act, v, el){
     case 'pgOrient': return C_(() => { b.landscape = v === '1'; b.auto = false; });
     case 'pbKeep': return C_(() => { b.auto = false; });
     case 'autoBreaks': return C_(() => D.settings.autoBreaks = v === '1');
+    case 'twoCards': return C_(() => D.settings.twoCards = v === '1');
     case 'border': return C_(() => b.border = v);
     case 'borders': return C_(() => b.borders = v);
     case 'bdReset': return C_(() => b.rows.forEach(r => r.forEach(c => delete c.bd)));
@@ -2339,33 +2364,44 @@ function walkText(o, fn){
   if(o && typeof o === 'object') for(const k in o){ if(NO_TXT.has(k)) continue; const v = o[k];
     if(typeof v === 'string'){ if(!v.startsWith('data:')) o[k] = fn(v); } else walkText(v, fn); }
 }
-/* same sections and table layouts, the rally content emptied (the JS twin of import_docx.blank_template;
-   header rows keep their round flags, history tables keep eight empty rows, two empty driver cards stay) */
+/* same sections and tables with the rally's own content emptied. The line-up stays: driver cards (number, team, names, info lines),
+   the drivers and teams of the championship tables, and the team history. Figures, results, facts and write-ups go */
+const ROUTE_LBL = /^((?:Longest|Shortest) (?:Stage|Day)|(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day(?: (?:and|&) \w+day)?)\s*:/i;
 function blankDoc(src){
-  const p = clone(src), out = []; let cards = 0;
-  const isHead = row => row.filter(c => !c.hidden).every(c => c.fill || c.bold);
-  for(const b of p.blocks){
-    const t = b.type;
-    if(t === 'infobox'){ b.logo = ''; b.rows = b.rows.map(r => esc(plain(r).replace(/(:).*$/, '$1 '))); }
+  const p = clone(src), out = [], yr = docYear(src), plc = PRESETS.driver();
+  const isHead = row => row.filter(c => !c.hidden).every(c => c.fill || c.bold) || row.some(c => /^FC4C0/i.test(c.fill || '') && plain(c.html)), empty = (c, keep) => { c.html = ''; if(keep !== 1){ c.flag = ''; c.badge = ''; } };
+  p.blocks.forEach((b, bi) => {
+    const t = b.type, prev = p.blocks[bi - 1];
+    if(t === 'title') b.flag = '';
+    else if(t === 'infobox'){ b.logo = ''; b.rows = b.rows.map(r => esc(plain(r).replace(/(:).*$/, '$1 '))); }
     else if(t === 'table'){
-      b.rows.forEach(row => { if(isHead(row)) return; row.forEach((c, k) => { if(k === 0 && c.fill && c.color) return; c.html = ''; c.flag = ''; c.badge = ''; }); });
-      let n = 0; b.rows = b.rows.filter(r => isHead(r) || ++n <= 8);
-      const t0 = b.rows[0] && b.rows[0][0]; if(t0 && /WINNERS/i.test(plain(t0.html))) b.rows[0].forEach(c => { if(/WINNERS/i.test(plain(c.html))) c.html = 'RALLY NAME WINNERS'; });
+      const I = champInfo(b), h = histHead(b), team = b.rows.findIndex(r => r.some(c => plain(c.html) === 'Team') && r.some(c => plain(c.html) === 'Last Win'));
+      if(isTeamT(b)) b.follow = 'team';
+      else if(I){ b.rows.slice(I.h + 1).forEach((r, i) => { const n = I.kind === 'cd' ? 5 : 4; r.forEach((c, k) => { if(k >= n || k === 0){ c.html = k === 0 ? String(i + 1) : ''; if(k) c.fill = ''; } }); }); if(I.kind === 'cd') b.follow = 'season'; else delete b.follow; }
+      else if(h >= 0 && plain(b.rows[h][0].html) === '#') b.rows.slice(h + 1).forEach(r => r.forEach((c, k) => { if(k > 3){ c.html = ''; c.fill = ''; } }));
+      else if(team >= 0) b.rows.slice(team + 1).forEach(r => r.forEach((c, k) => { if(k > 2){ c.html = ''; c.fill = ''; } }));
+      else {
+        const win = isWinT(b), keep = /^special stage/i.test(titleOf(b)) ? 12 : win ? 14 : 8;
+        b.rows.forEach(row => { if(isHead(row) && !/^event totals/i.test(plain((row[0] || {}).html))) return; row.forEach((c, k) => { if(k === 0 && c.fill && (c.color || c.bold) && plain(c.html)) return; empty(c); if(win) c.fill = ''; }); });
+        let n = 0; b.rows = b.rows.filter(r => isHead(r) || ++n <= keep); if(Array.isArray(b.heights)) delete b.heights;
+        if(win) b.rows[0].forEach(c => { if(/WINNERS/i.test(plain(c.html))) c.html = 'RALLY NAME WINNERS'; });
+      }
     }
     else if(t === 'facts'){ b.items = [{html:''}]; b.start = 1; }
-    else if(t === 'text') b.html = '<div></div>';
-    else if(t === 'driver'){
-      if(++cards > 2) continue;
-      Object.assign(b, {num:'', drv:'', co:'', drvFlag:'', coFlag:'', brand:'', pos:'Championship Position: ', pts:'Points: ', bio:'',
-        stats:'Starts: <br>Wins: <br>Podiums: <br>Stage Wins: <br>Total Points: ', res:['','','',''], yres:['','','',''], text:'<div></div>', drvFlagManual:false, coFlagManual:false});
+    else if(t === 'text'){
+      if(prev && prev.type === 'table' && isTeamT(prev)) b.follow = 'notes';
+      else { const L = b.html.split(/(?=<div)/).map(x => ROUTE_LBL.exec(plain(x))).filter(Boolean).map(m => m[1]), two = L.length > 2; b.html = two ? [...new Set(L)].map(x => `<div><b>${esc(x)}:</b> </div>`).join('') : '<div></div>'; }
     }
-    else if(t === 'image') continue;
+    else if(t === 'driver') Object.assign(b, {pos:plc.pos, pts:plc.pts, stats:plc.stats, heads:['', '', '', ''], res:['', '', '', ''], years:['', '', '', ''], yres:['', '', '', ''], text:plc.text});
+    else if(t === 'image') return;
     out.push(b);
-  }
-  p.blocks = out.filter((b, i) => !(b.type === 'pagebreak' && (i === 0 || out[i - 1].type === 'pagebreak')));
-  const old = rallyOf(src);
-  if(old){ const re = new RegExp(reEsc(esc(old)), 'gi'); walkText(p.blocks, s => s.replace(re, 'RALLY NAME')); }
-  p.settings.headerLeft = 'RALLY NAME ' + ((src.settings.headerLeft || '').match(/20\d\d/) || [nextSeason()])[0];
+  });
+  // the pairs of cards get their breaks by themselves
+  const near = (i, d) => { while(out[i] && out[i].type === 'pagebreak') i += d; return (out[i] || {}).type === 'driver'; };
+  p.blocks = out.filter((b, i) => !(b.type === 'pagebreak' && (b.auto || i === 0 || out[i - 1].type === 'pagebreak' || (near(i, -1) && near(i, 1)))));
+  const old = rallyOf(src), names = [old, ...p.blocks.filter(b => b.type === 'title').slice(0, 1).map(b => plain(b.html))].filter(x => x && !/RALLY NAME/i.test(x));
+  if(names.length){ const re = new RegExp(names.map(x => reEsc(esc(x))).join('|'), 'gi'); p.blocks.forEach(b => { if(b.type === 'driver' || b.follow === 'notes') return; walkText([b], s => s.replace(re, 'RALLY NAME')); }); }
+  p.settings.headerLeft = 'RALLY NAME ' + yr;
   p.settings.headerRight = '00 STAGES – 000KM';
   return p;
 }
@@ -2377,6 +2413,7 @@ function rallyInto(doc, o){
   if(swap.length){ const re = new RegExp(swap.map(x => reEsc(esc(x))).join('|'), 'gi'); walkText(doc.blocks, s => s.replace(re, esc(show))); }
   const t = doc.blocks.find(b => b.type === 'title');
   if(t && o.year && fold(plain(t.html)).includes(fold(show))) t.html = t.html.replace(/20\d\d/, o.year);
+  if(t && o.name && t.type === 'title') t.flag = flagForName(show) || '';
   if(o.rows || o.logo !== undefined){
     let ib = doc.blocks.find(b => b.type === 'infobox');
     if(!ib){ ib = {id:uid(), ...PRESETS.infobox()}; doc.blocks.splice(t ? doc.blocks.indexOf(t) + 1 : 0, 0, ib); }
@@ -2402,7 +2439,7 @@ function putTable(doc, b){
 const HIST = window.HISTORY || {rallies:{}, flags:{}, field:[], lasts:{drivers:[], teams:[]}, alltime:{}};
 const H_ALIAS = {'daniel sordo castillo':'dani sordo', 'daniel sordo':'dani sordo', 'thierry jean neuville':'thierry neuville', 'elfyn rhys evans':'elfyn evans', 'joshua mcerlean':'josh mcerlean'};
 const hkey = n => { const k = fold(plain(n)); return H_ALIAS[k] || k; };
-const RALLY_IDS = [[/arctic/,'arctic'], [/monte|monaco/,'monte'], [/swed/,'sweden'], [/safari|kenya/,'safari'], [/croat/,'croatia'], [/canar|islas/,'canarias'],
+const RALLY_IDS = [[/arctic/,'arctic'], [/\brom[ae]\b/,'rome'], [/united states|\busa\b/,'usa'], [/scotland/,'scotland'], [/monte|monaco/,'monte'], [/swed/,'sweden'], [/safari|kenya/,'safari'], [/croat/,'croatia'], [/canar|islas/,'canarias'],
   [/portug/,'portugal'], [/japan|aichi/,'japan'], [/acropol|greece/,'acropolis'], [/eston/,'estonia'], [/finland|lakes/,'finland'], [/paraguay/,'paraguay'],
   [/chile|biobio/,'chile'], [/sanremo/,'sanremo'], [/sardegna|sardinia|italia|italy/,'sardegna'], [/central europe|\bcer\b/,'cer'], [/saudi/,'saudi'],
   [/mexic/,'mexico'], [/catalun|spain|espana/,'catalunya'], [/great britain|wales|\bgb\b|\brac\b|britain/,'gb'], [/deutsch|german/,'germany'], [/alsace/,'alsace'],
@@ -2413,10 +2450,11 @@ const docRally = doc => rallyOf(doc) || [doc.blocks.find(b => b.type === 'title'
 function rallyId(name){ const t = fold(name || ''); if(!t) return ''; for(const [re, id] of RALLY_IDS) if(re.test(t)) return id; return ''; }
 const docYear = doc => +(((doc.settings || {}).headerLeft || '').match(/20\d\d/) || [nextSeason()])[0];
 const histFill = v => { if(!v) return 'D9E1F2'; const n = parseInt(v, 10); return n === 1 ? 'FFFFCC' : n === 2 ? 'E7E6E6' : n === 3 ? 'F8CBAD' : n <= 10 ? 'CCFFCC' : 'FFCCFF'; };
-const startFill = v => !v ? 'D9E1F2' : /[A-Z]{2}/.test(v) && !/^WD$/.test(v) ? 'FFCCCC' : 'FFFFFF';
+/* the other classes in the colour of the Monte-Carlo 2027 document; a table that has them in the earlier pink keeps it */
+const startFill = (v, b) => !v ? 'D9E1F2' : /[A-Z]{2}/.test(v) && !/^(WD|DNS)$/.test(v) ? (b && b.rows.some(r => r.some(c => c.fill === 'FFCCCC')) ? 'FFCCCC' : 'FDE9D9') : 'FFFFFF';
 function histPerson(name){
   const k = hkey(name), lib = Object.values(LIBDATA.drivers || {}).find(d => hkey(d.name) === k) || {};
-  return {flag:lib.flag || (HIST.flags || {})[k] || '', badge:lib.brand || (HIST.brands || {})[k] || ''};
+  return {flag:lib.flag || (HIST.flags || {})[k] || dbFlag(name), badge:lib.brand || (HIST.brands || {})[k] || dbBadge(name)};
 }
 /* the drivers already in a results / start table (old or new format), in their order */
 const histHead = b => (b.rows || []).findIndex(r => r.some(c => /^driver$/i.test(plain(c.html))));
@@ -2464,7 +2502,7 @@ function docField(doc){
 /* the driver cards, in car-number order: [num, flag, badge, name] (name as the history spells it, else as on the card) */
 function cardField(doc){
   const seen = new Set(), out = [];
-  const known = k => { for(const r of [...((HIST.lasts || {}).drivers || []), ...(HIST.field || [])]) if(hkey(r[3]) === k) return r[3]; return ''; };
+  const known = k => { for(const r of [...((HIST.lasts || {}).drivers || []), ...(HIST.field || [])]) if(hkey(r[3]) === k) return r[3]; const p = DBL.on ? WRCDB.person(k) : null; return p == null ? '' : fixSpell(WRCDB.nameOf(p)); };
   (doc.blocks || []).forEach(b => {
     if(b.type !== 'driver') return;
     const n = plain(b.drv || '').trim(); if(!/\p{L}{2}/u.test(n) || /^driver name$/i.test(n)) return;
@@ -2479,7 +2517,7 @@ function cardField(doc){
    A driver already in a table keeps their row (and anything typed in it); a new one gets the history's figures. */
 function syncCardTables(doc){
   const field = cardField(doc); if(!field.length) return false;
-  const R = (HIST.rallies || {})[rallyId(docRally(doc))], L = (HIST.lasts || {}).drivers || [];
+  const R = rallyHist(doc);
   const nameOf = r => r.slice(1).map(c => plain(c.html)).find(t => /\p{L}{2}/u.test(t)) || '';
   // a row's cells by the column heading above them (spans counted)
   const cellsOf = (head, r) => { const m = {}; let ri = 0; head.forEach(c => { m[plain(c.html)] = r[ri]; ri += c.span || 1; }); return m; };
@@ -2504,10 +2542,10 @@ function syncCardTables(doc){
     const old = new Map(b.rows.slice(h + 1, end).map(r => [hkey(nameOf(r)), r]).filter(([k]) => k));
     const years = head.filter(t => /^\d{4}$/.test(t)).map(Number), heads = head.slice(2);
     const fresh = f => {
-      if(kind !== 'lasts') return histGrid(kind, [f], years, R).rows[1];
-      const d = L.find(r => hkey(r[3]) === hkey(f[3]));
-      const r = lastsGrid('', true, heads, [[f[0], f[1], f[2], f[3], d ? d[4] : heads.map(() => '')]]).rows[2];
-      // not in the saved lasts: blank white cells to fill in, not the green 'never' ones
+      if(kind !== 'lasts'){ const r = histGrid(kind, [f], years, R).rows[1]; return kind === 'start' ? r.map(c => c.fill === 'FDE9D9' ? {...c, fill:startFill('WRC2', b)} : c) : r; }
+      const d = lastsOf(f[3], heads, doc);
+      const r = lastsGrid('', true, heads, [[f[0], f[1], f[2], f[3], d ? d.v : heads.map(() => '')]]).rows[2];
+      // nobody knows this driver: blank white cells to fill in, not the green 'never' ones
       return d ? r : r.map((c, i) => i < 4 ? c : {...c, fill:''});
     };
     const isNew = (headRow[1].span || 1) === 3;
@@ -2533,7 +2571,7 @@ function syncCardTables(doc){
       gHead.forEach(c => { const t = plain(c.html), w = was[t];
         if(t !== '#' && t !== 'Driver' && w && plain(w.html)){
           const v = plain(w.html);
-          n[ci] = {...n[ci], html:w.html, fill:kind === 'res' ? histFill(v) : kind === 'start' ? startFill(v) : ''};
+          n[ci] = {...n[ci], html:w.html, fill:kind === 'res' ? histFill(v) : kind === 'start' ? startFill(v, b) : ''};
         }
         ci += c.span || 1; });
       return n;
@@ -2545,7 +2583,7 @@ function syncCardTables(doc){
     if(tail.some(r => r.some(c => plain(c.html)))){ out.push({type:'spacer', h:10, id:uid()}, {...b, id:uid(), rows:tail}); }
   });
   if(changed) doc.blocks = out;
-  return changed;
+  return syncFollow(doc) || changed;
 }
 const MAKE_OF = {gr:'toyota', gazoo:'toyota', tgr:'toyota', msport:'ford', mspt:'ford', m:'ford'};
 const makeKey = t => { const f = fold(t || ''); if(/m sport|^ford/.test(f)) return 'ford'; const w = f.split(' ')[0]; return MAKE_OF[w] || w; };
@@ -2574,7 +2612,7 @@ function alltimeGridSaved(kind, A){
   return {type:'table', width:Math.min(100, (A.width || 84) + 8), size:A.size || 8, nowrap:true, cols, rows, ...(A.heights ? {heights:clone(A.heights)} : {})};
 }
 function alltimeGrid(kind, doc){
-  const A = (HIST.alltime || {})[kind]; if(!A) return null;
+  const A = kind === 'drivers' ? atTyped(atBands(doc || {settings:{}, blocks:[]}), doc || {blocks:[]}) : (HIST.alltime || {})[kind]; if(!A) return null;
   if(!Array.isArray(A)) return A.rows ? alltimeGridSaved(kind, A) : null;
   const S = AT[kind], teams = kind === 'teams', field = docField(doc || {blocks:[]});
   const mine = new Set(teams ? field.map(f => makeKey(f.brand)).filter(Boolean) : field.map(f => hkey(f.name)));
@@ -2594,9 +2632,10 @@ function alltimeGrid(kind, doc){
     heights.push([...H]);
     const lists = band.map(([, list]) => pick(list)), n = Math.max(...lists.map(l => l.length));
     for(let i = 0; i < n; i++){
-      const last = i === n - 1, b = last ? L : null;
+      const last = i === n - 1;
       rows.push(lists.flatMap((l, j) => {
-        const e = l[i], cells = [];
+        // a dashed line where the list jumps from the top to this document's drivers
+        const e = l[i], cells = [], b = last ? L : !teams && i === S.top - 1 && l[i + 1] && l[i + 1] !== band[j][1][S.top] ? [4, '000000', 'dashSmallGap'] : null;
         if(j) cells.push(gap());
         if(!e){
           cells.push(C('', {nw:true, bd:{t:null, l:L, b, r:null}}), C('', {nw:true, bd:{t:null, l:null, b, r:null}}), C('', {nw:true, bd:{t:null, l:null, b, r:null}}), C('', {nw:true, bd:{t:null, l:null, b, r:L}}));
@@ -2627,14 +2666,16 @@ const winIcons = b => b.rows.some(r => r.some(c => c.flag));
 const carBadge = car => { const f = fold(car); if(/m sport|^ford/.test(f)) return 'ford'; const w = f.split(' ')[0]; return BADGES[w] ? w : guessBrand(esc(car)) || ''; };
 function winRow(y, name, car){ const n = fixSpell(esc(name)), c = fixSpell(esc(car)); return [String(y), histPerson(plain(n)).flag, n, carBadge(plain(c)), c]; }
 /* side by side (two halves) when the list is long, like the saved GB / Monte-Carlo lists */
+/* a table that is made anew keeps the text size, width and columns the document gave it */
+const sameLook = (b, g) => ({...g, size:b.size || g.size, width:b.width || g.width, ...(b.cols && b.cols.length === g.cols.length ? {cols:clone(b.cols)} : {}), ...(g.heights && b.size && b.size < g.size ? {heights:g.heights.map(() => [Math.round(b.size * 28.4), 'atLeast'])} : {})});
 function winGrid2(title, rows){
   if(rows.length <= 14) return winGrid(title, rows);
-  const half = Math.ceil(rows.length / 2), box = row => row.map(c => ({...c, bd:{t:BL, l:BL, b:BL, r:BL}})), gap = () => C('', {bd:{t:null, l:null, b:null, r:null}});
-  const cells = w => w ? [C(w[0]), C('', {flag:w[1]}), C(w[2], {align:'left'}), C('', {badge:w[3]}), C(w[4], {align:'left'})] : [C(''), C('', {flag:''}), C(''), C('', {badge:''}), C('')];
+  const half = Math.floor(rows.length / 2), box = row => row.map(c => ({...c, bd:{t:BL, l:BL, b:BL, r:BL}})), gap = () => C('', {bd:{t:null, l:null, b:null, r:null}});
+  const cells = w => w ? [C(w[0]), C('', {flag:w[1], fill:w[5] || ''}), C(w[2], {align:'left', fill:w[5] || ''}), C('', {badge:w[3], fill:w[6] || ''}), C(w[4], {align:'left', fill:w[6] || ''})] : [C(''), C('', {flag:''}), C(''), C('', {badge:''}), C('')];
   const head = () => box(headRow(['Year', C('Driver', {span:2, fill:HEAD, bold:true}), C('Car', {span:2, fill:HEAD, bold:true})]));
-  return {type:'table', width:100, size:7, borders:'none', cols:[6.473, 2.576, 17.004, 3.092, 20.61, 4.442, 5.702, 2.387, 15.754, 2.864, 19.096],
+  return {type:'table', width:100, size:7, borders:'none', cols:[5.829, 4.133, 15.801, 4.817, 19.306, 3.571, 5.389, 4.133, 14.208, 4.817, 17.994],
     rows:[[...box(titleRow(title, 5)), gap(), ...box(titleRow(title, 5))], [...head(), gap(), ...head()],
-      ...rows.slice(0, half).map((w, i) => [...cells(w), gap(), ...cells(rows[half + i])])]};
+      ...rows.slice(half).map((w, i) => [...cells(rows.slice(0, half)[i]), gap(), ...cells(w)])]};
 }
 /* put one more winner after the last one: the next free slot of the same half, else a new row */
 function winAppend(b, w){
@@ -2655,7 +2696,7 @@ function winAppend(b, w){
   Object.assign(r[s0 + 3], {badge:w[3], html:'', fill:''}); Object.assign(r[s0 + 4], {html:w[4], fill:''});
   return true;
 }
-function bestWinners(rid, yr){
+function bestWinners(rid, yr, doc){
   if(!rid) return null;
   const cands = [];
   Object.values(TPL.blocks || {}).forEach(t => { if(isWinT(t.block) && winIcons(t.block) && rallyId(plain(t.block.rows[0][0].html)) === rid) cands.push(t.block); });
@@ -2664,19 +2705,19 @@ function bestWinners(rid, yr){
   const title = 'RALLY ' + ((HIST.rallies[rid] || {}).name || rid).toUpperCase() + ' WINNERS';
   if(b) b = clone(b);
   else if(((HIST.winlists || {})[rid] || []).length) b = winGrid2(title, HIST.winlists[rid].map(([y, n, c]) => winRow(y, n, c)));
-  else if(Object.keys((HIST.winners || {})[rid] || {}).length) b = winGrid2(title, Object.entries(HIST.winners[rid]).filter(([y]) => +y < yr).map(([y, [n, c]]) => winRow(y, n, c)));
+  else if(Object.keys(winnersOf(rid)).length) b = winGrid2(title, Object.entries(winnersOf(rid)).filter(([y]) => +y < yr).map(([y, [n, c]]) => winRow(y, n, c)));
   else return null;
   delete b.id;
-  const add = Object.entries((HIST.winners || {})[rid] || {}).filter(([y]) => +y > winLast(b) && +y < yr);
+  const add = Object.entries(winnersOf(rid)).filter(([y]) => +y > winLast(b) && +y < yr);
   add.forEach(([y, [n, c]]) => winAppend(b, winRow(y, n, c)));
-  return b;
+  return winStd(b, rid, doc || D);
 }
 
 /* opts.force: also replace lasts / all-time tables that already have content (the "Update stats tables" button);
    otherwise only empty ones are filled. Results / starting-position tables always follow the document's rally.
    Returns what was done, for the toast. */
 function fillStats(doc, opts = {}){
-  const bl = doc.blocks, R = (HIST.rallies || {})[rallyId(docRally(doc))], done = [], yr = docYear(doc);
+  const bl = doc.blocks, R = rallyHist(doc), done = [], yr = docYear(doc);
   const isRes = b => b.type === 'table' && /\|(Best|DNFs \/SRs)\|/.test(histHeadTxt(b));
   const isStart = b => b.type === 'table' && /\|Lowest\|/.test(histHeadTxt(b)) && /\|Highest\|/.test(histHeadTxt(b));
   const resT = bl.find(isRes), field = histField(resT || bl.find(isStart));
@@ -2694,7 +2735,7 @@ function fillStats(doc, opts = {}){
   // past winners: the newest list for this rally, unless the document already has this rally's list, in the new format and as recent
   const wi = bl.findIndex(isWinT);
   if(R && wi >= 0){
-    const rid = rallyId(docRally(doc)), cur = bl[wi], best = bestWinners(rid, yr);
+    const rid = rallyId(docRally(doc)), cur = bl[wi], best = bestWinners(rid, yr, doc);
     const same = rallyId(plain(cur.rows[0][0].html)) === rid && winIcons(cur) && winYears(cur).length;
     if(best && (opts.force || !same || winLast(cur) < winLast(best))){ bl[wi] = {...best, id:cur.id}; done.push('past winners'); }
   }
@@ -2721,7 +2762,7 @@ function fillStats(doc, opts = {}){
     const kind = b.rows[0].some(c => /constructor|titles/i.test(plain(c.html))) ? 'teams' : 'drivers';
     const empty = b.rows.slice(1).every(r => r.every(c => !plain(c.html)));
     if(!opts.force && !empty && icons(b)) return;
-    const g = alltimeGrid(kind, doc); if(g){ bl[i] = {...g, id:b.id}; done.push('all-time ' + (kind === 'teams' ? 'constructors' : 'drivers')); }
+    const g = alltimeGrid(kind, doc); if(g){ bl[i] = {...sameLook(b, g), id:b.id}; done.push('all-time ' + (kind === 'teams' ? 'constructors' : 'drivers')); }
   });
   return {rally:R ? R.name : '', years, done};
 }
@@ -2736,13 +2777,16 @@ function cardsInto(doc, cards){
     if(b.type === 'pagebreak' && at >= 0 && isCard(near(i, -1)) && isCard(near(i, 1))) return;
     keep.push(b);
   });
-  if(at < 0 && cards.length){
-    const f = keep.map(b => b.type).lastIndexOf('facts');
-    at = f >= 0 ? f + 1 : keep.length;
-    if(keep.length && !(keep[at] && keep[at].type === 'pagebreak')) keep.splice(at++, 0, {id:uid(), type:'pagebreak'});
-    else if(keep[at] && keep[at].type === 'pagebreak') at++;
+  if(at < 0 && cards.length){ // after the team history and its notes, else after the facts
+    let f = keep.findIndex(isTeamT); if(f >= 0){ while(keep[f + 1] && keep[f + 1].type === 'text') f++; } else f = keep.map(b => b.type).lastIndexOf('facts');
+    at = f >= 0 ? f + 1 : keep.length; if(keep[at] && keep[at].type === 'pagebreak' && at > 0) keep.splice(at, 1);
   }
-  keep.splice(Math.max(0, at), 0, ...cards.map(c => ({...clone(c), id:uid()})));
+  at = Math.max(0, at); const own = () => ({id:uid(), type:'pagebreak', landscape:false, auto:false});
+  if(cards.length){ // on pages of their own
+    if(at && keep[at - 1].type !== 'pagebreak') keep.splice(at++, 0, own());
+    if(keep[at] && keep[at].type !== 'pagebreak') keep.splice(at, 0, own());
+  } else if(at && keep[at] && keep[at].type === 'pagebreak' && keep[at - 1].type === 'pagebreak') keep.splice(at - 1, 1);
+  keep.splice(at, 0, ...cards.map(c => ({...clone(c), id:uid()})));
   doc.blocks = keep;
 }
 
@@ -2810,8 +2854,7 @@ function paneOpen(){
 /* ---------- New project, step by step ---------- */
 function wizInit(){
   W = {base:'std', proj:'', content:'keep', rally:'lib', rallyKey:'', rallyName:'', rallyLogo:'', year:nextSeason(),
-       cards:'keep', cardLib:[], cardProj:'', blankN:4, extras:[], name:'', named:false, dq:''};
-  const rt = tplList('rallies'); if(rt.length){ W.base = 'rt:' + rt[0].k; W.rally = 'keep'; }
+       cards:'std', cardLib:[], cardProj:'', blankN:4, tabs:true, std:true, extras:[], name:'', named:false, dq:''};
 }
 function baseInfo(){
   if(W.base.startsWith('rt:')){ const t = TPL.rallies[W.base.slice(3)]; return t ? docInfo(t.doc) : null; }
@@ -2836,7 +2879,8 @@ function paneNew(){
   if(W.cards === 'proj' && W.cardProj && !PINFO[W.cardProj]) needInfo(W.cardProj);
   const loading = W.base === 'proj' && W.proj && !PINFO[W.proj];
   if(W.rally === 'keep' && !(bi && bi.rally) && !loading) W.rally = 'lib';
-  if(W.cards === 'keep' && !(bi && bi.cards) && !loading) W.cards = W.base === 'std' ? 'keep' : 'none';
+  const line = stdCards(); if(W.cards === 'std' && !line.length) W.cards = 'keep';
+  if(W.cards === 'keep' && !(bi && bi.cards) && !loading) W.cards = W.base === 'std' ? 'blank' : 'none';
   const rallies = Object.entries(LIBDATA.rallies || {}).map(([k, v]) => ({...v, k})).filter(r => r.k !== 'RALLY NAME').sort((a, b) => roundNo(a) - roundNo(b));
   const rName = wizRally();
   if(!W.named) W.name = rName ? titleCase(rName) + ' ' + W.year : '';
@@ -2845,17 +2889,18 @@ function paneNew(){
   const drvList = Object.entries(lib).map(([k, d]) => ({k, ...d})).sort((a, b) => a.name.localeCompare(b.name));
   const rlib = W.rally === 'lib' && W.rallyKey && LIBDATA.rallies[W.rallyKey];
   const bts = tplList('blocks'), groups = [...new Set(bts.map(x => x.group || 'Saved'))];
-  const cardsOpts = [...(fromDoc || W.base === 'std' ? [['keep', !fromDoc ? 'Keep the layout’s cards' : W.content === 'layout' ? 'Keep 2 empty cards' : bi && bi.cards === 1 ? 'Keep the card' : `Keep the ${bi ? bi.cards : '…'} cards`]] : []),
-    ['lib', 'From the driver library'], ['proj', 'Copy from a project'], ['blank', 'New empty cards'], ['none', 'No cards']];
+  const cardsOpts = [...(line.length ? [['std', `The ${stdYear()} line-up · ${line.length}`]] : []), ...(fromDoc ? [['keep', bi && bi.cards === 1 ? 'Keep the card' : `Keep the ${bi ? bi.cards : '…'} cards`]] : []),
+    ['lib', 'From the driver library'], ['entry', 'From an entry list'], ['proj', 'Copy from a project'], ['blank', 'New empty cards'], ['none', 'No cards']];
   $('#pPane').innerHTML = `
   <div class="step"><div class="sn">1</div><div class="sbody"><h4>Start from</h4><div class="opts">
+    ${opt('std', svgI(ICO.page), 'Standard layout', 'Laid out like the Monte-Carlo 2027 document')}
     ${rts.map(r => { const i = docInfo(r.doc); return opt('rt:' + r.k, i.logo ? `<img src="${i.logo}">` : svgI(ICO.page), r.name, `Rally template · ${i.blocks} blocks · ${i.cards} card${i.cards === 1 ? '' : 's'}`); }).join('')}
-    ${opt('std', svgI(ICO.page), 'Standard layout', 'Your usual sections, nothing filled in')}
     ${opt('proj', svgI(ICO.copy), 'One of my projects', 'Start from a copy of it')}
     ${opt('blank', svgI(ICO.blank), 'Blank page', 'Add blocks yourself')}
   </div>
   ${W.base === 'proj' ? `<div class="sub"><select class="inp" data-wi="proj">${projOpts(W.proj, 'Choose a project…')}</select></div>` : ''}
-  ${fromDoc ? `<div class="sub">${wseg('content', W.content, [['keep', 'Keep everything'], ['layout', 'Layout only — empty the results, facts and tables']])}</div>` : ''}
+  ${fromDoc ? `<div class="sub">${wseg('content', W.content, [['keep', 'Keep everything'], ['layout', 'Layout only — empty the results, facts and tables']])}</div>
+    ${STD ? `<label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" data-wi="std" ${W.std ? 'checked' : ''}> Arrange it like the standard layout (same order of sections, championship tables and two cards to a page)</label>` : ''}` : ''}
   ${!rts.length ? `<div class="muted" style="margin-top:8px">Tip: open a finished rally and press <b>Save as rally template</b> to start next year’s edition from it.</div>` : ''}
   </div></div>
 
@@ -2867,17 +2912,20 @@ function paneNew(){
       <label class="muted" style="display:flex;align-items:center;gap:6px">Year <input class="inp" data-wi="year" value="${esc(W.year)}" style="width:70px;min-width:0;flex:none"></label>
     </div>
     ${W.rally !== 'keep' && fromDoc && W.content === 'keep' && bi && bi.rally ? `<div class="warn">Changing the rally while keeping everything: “${esc(titleCase(bi.rally))}” is renamed everywhere, but its results, facts and winners stay. Pick <b>Layout only</b> above to start clean.</div>` : ''}
-    ${W.rally === 'lib' ? `<div class="muted" style="margin-top:6px">Sets the title, page header, logo and info box. The info box values are from the last edition — update them for ${esc(W.year)}.</div>` : ''}
+    ${W.rally === 'lib' ? `<div class="muted" style="margin-top:6px">Sets the title, page header, logo and info box. The stages and distances in the info box are from the last edition — update them for ${esc(W.year)}.</div>` : ''}
   </div></div>
 
   <div class="step"><div class="sn">3</div><div class="sbody"><h4>Driver cards</h4>
     ${wseg('cards', W.cards, cardsOpts)}
-    ${W.cards === 'keep' && W.content === 'keep' && bi && bi.names.length ? `<div class="muted" style="margin-top:8px">${bi.names.map(esc).join(' · ')}</div>` : ''}
+    ${W.cards === 'std' ? `<div class="muted" style="margin-top:8px">${line.map(b => `<b>${esc(plain(b.num))}</b> ${esc(plain(b.drv))}`).join(' · ')}</div>` : ''}
+    ${W.cards === 'keep' && bi && bi.names.length ? `<div class="muted" style="margin-top:8px">${bi.names.map(esc).join(' · ')}</div>` : ''}
     ${W.cards === 'lib' ? `<div class="sub"><input class="inp" id="wdq" placeholder="Search drivers…" value="${esc(W.dq)}" autocomplete="off">
         <button class="sbtn" data-wall="1">Select all</button><button class="sbtn" data-wall="0">None</button><span class="muted" id="wdc">${W.cardLib.length} picked — cards follow the order you tick them</span></div>
         <div class="dpick" id="wdl"></div>` : ''}
     ${W.cards === 'proj' ? `<div class="sub"><select class="inp" data-wi="cardProj">${projOpts(W.cardProj, 'Copy the cards of…')}</select></div>
         ${W.cardProj && PINFO[W.cardProj] ? `<div class="muted" style="margin-top:8px">${PINFO[W.cardProj].cards} cards: ${PINFO[W.cardProj].names.map(esc).join(' · ') || '—'}</div>` : ''}` : ''}
+    ${W.cards === 'entry' ? `<div class="muted" style="margin-top:8px">Once the project is made you paste or open the list and tick the drivers. Their cards and tables are made from it.</div>` : ''}
+    ${DBL.on && ['std', 'lib', 'proj'].includes(W.cards) ? `<label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" data-wi="tabs" ${W.tabs ? 'checked' : ''}> Make the tables for these drivers from the results database (championship, results, lasts, team history, all-time)</label>` : ''}
     ${W.cards === 'blank' ? `<div class="sub"><label class="muted" style="display:flex;align-items:center;gap:6px">How many <input class="cnt" type="number" min="1" max="40" data-wi="blankN" value="${W.blankN}"></label></div>` : ''}
   </div></div>
 
@@ -2907,7 +2955,7 @@ function paneNew(){
 }
 function wizClick(e){
   const t = e.target.closest('button'); if(!t || !W) return;
-  if(t.dataset.base !== undefined){ W.base = t.dataset.base; W.content = 'keep'; W.rally = W.base.startsWith('rt:') || W.base === 'proj' ? 'keep' : W.rally === 'keep' ? 'lib' : W.rally; W.cards = 'keep'; return paneNew(); }
+  if(t.dataset.base !== undefined){ W.base = t.dataset.base; W.content = 'keep'; W.rally = W.base.startsWith('rt:') || W.base === 'proj' ? 'keep' : W.rally === 'keep' ? 'lib' : W.rally; W.cards = W.base === 'proj' ? 'keep' : 'std'; return paneNew(); }
   if(t.dataset.wk){ W[t.dataset.wk] = t.dataset.wv; return paneNew(); }
   if(t.dataset.wx){ const k = t.dataset.wx; W.extras = W.extras.includes(k) ? W.extras.filter(x => x !== k) : [...W.extras, k]; t.classList.toggle('on'); return; }
   if(t.dataset.wall !== undefined){ const q = fold(W.dq), lib = LIBDATA.drivers || {};
@@ -2916,6 +2964,7 @@ function wizClick(e){
 }
 function wizInput(e){
   const t = e.target, k = t.dataset && t.dataset.wi; if(!k || !W) return;
+  if(k === 'tabs' || k === 'std'){ W[k] = t.checked; return; }
   if(k === 'name'){ W.name = t.value; W.named = !!t.value.trim(); return; }
   if(k === 'blankN'){ W.blankN = Math.max(1, Math.min(40, +t.value || 1)); return; }
   W[k] = t.value;
@@ -2942,19 +2991,26 @@ async function wizCreate(){
     const o = {name:wizRally(), old, year:W.year.trim()};
     if(W.rally === 'lib' && W.rallyKey){ const r = LIBDATA.rallies[W.rallyKey]; o.rows = r.rows || []; o.logo = r.logo || ''; }
     if(W.rally === 'new'){ const ib = doc.blocks.find(b => b.type === 'infobox'); o.rows = (ib ? ib.rows : PRESETS.infobox().rows).map(r => plain(r).replace(/(:).*$/, '$1 ')); o.logo = W.rallyLogo || ''; }
+    if(W.base === 'std' && STD) stdYears(doc, {settings:{headerLeft:(o.name || 'RALLY NAME') + ' ' + o.year}, blocks:[]});
     rallyInto(doc, o);
+    if(W.std && W.base !== 'std' && W.base !== 'blank') toStandard(doc);
+    if(W.rally !== 'keep') stdInfo(doc);
     if(W.cards !== 'keep'){
       let cards = [];
       if(W.cards === 'lib') cards = W.cardLib.filter(k => LIBDATA.drivers[k]).map(k => ({...PRESETS.driver(), ...driverToBlock(LIBDATA.drivers[k])}));
       if(W.cards === 'proj') cards = (await loadDoc(W.cardProj)).blocks.filter(b => b.type === 'driver');
       if(W.cards === 'blank') cards = Array.from({length:W.blankN}, () => PRESETS.driver());
+      if(W.cards === 'std') cards = stdCards().map(clone);
+      if(W.cards === 'lib') cards.forEach(c => stdCard(c, docYear(doc)));
+      if(W.cards === 'lib' || W.cards === 'std') cards.forEach(c => dbFreshCard(c, doc));
       cardsInto(doc, cards);
     }
     W.extras.forEach(k => { const t = TPL.blocks[k]; if(t) putTable(doc, clone(t.block)); });
-    withIds(doc); doc.settings.footerLogo = doc.settings.footerLogo || DEFAULT_LOGO;
+    if(DBL.on && (W.cards === 'std' || W.cards === 'lib' || (W.cards === 'proj' && W.cardProj))){ syncCardTables(doc); if(W.tabs){ dbRenew(doc); dbAddTables(doc); } dbFillTables(doc, {n:0, ch:[], check:[], none:[]}); }
+    withIds(doc); doc.settings.footerLogo = doc.settings.footerLogo || DEFAULT_LOGO; if(W.base === 'std' || W.base === 'blank' || W.std) doc.settings.twoCards = true;
     await saveNow(); NAME = n; D = doc; S.hist = []; S.fut = []; S.sel = null; S.cell = null;
-    paginate(); $('#projName').value = NAME; closeModal(); render(); inspector(); await saveNow();
-    W = null; toast('Made ' + NAME + ' — ' + D.blocks.filter(b => b.type !== 'pagebreak').length + ' blocks');
+    fitLists(D); paginate(); $('#projName').value = NAME; closeModal(); render(); inspector(); await saveNow();
+    const ask = W.cards === 'entry'; W = null; toast('Made ' + NAME + ' — ' + D.blocks.filter(b => b.type !== 'pagebreak').length + ' blocks'); if(ask) entryDialog(true);
   }catch(err){ toast(err.message, true); btn.disabled = false; btn.textContent = 'Create project'; }
 }
 
@@ -2974,10 +3030,10 @@ function paneTpl(){
       <div class="acts"><button class="sbtn acc" data-tins="${esc(x.k)}">Add to this project</button><button class="sbtn" data-tren="blocks" data-k="${esc(x.k)}">Rename</button><button class="sbtn dng" data-tdel="blocks" data-k="${esc(x.k)}">Delete</button></div></div>`).join('')).join('') ||
       '<div class="empty">No saved tables yet.</div>'}
     <div class="it" style="margin-top:24px">Standard layout</div>
-    <div class="lrow"><div class="lt"><b>Standard layout</b><small>What “Standard layout” on the New project tab starts with: your sections and tables, with the content emptied.</small></div>
+    <div class="lrow"><div class="lt"><b>Standard layout</b><small>What “Standard layout” on the New project tab starts with: your sections, tables, driver line-up and championship tables, with the figures and texts emptied.</small></div>
       <div class="acts"><button class="sbtn" id="tStd">Use the open project’s layout</button></div></div>`;
   $('#tCur').onclick = () => saveRallyTplDialog(D, titleCase(rallyOf(D)) || NAME, () => projectsDialog('tpl'));
-  $('#tStd').onclick = async () => { if(!confirm('Replace the standard layout with the layout of “' + NAME + '”?')) return; await api('/api/template', {doc:D}); toast('New projects on the standard layout now start like ' + NAME); };
+  $('#tStd').onclick = async () => { if(!confirm('Replace the standard layout with the layout of “' + NAME + '”?')) return; await api('/api/template', {doc:{...blankDoc(D), blank:1}}); await loadStd(); toast('New projects on the standard layout now start like ' + NAME); };
   $('#pPane').onclick = async e => {
     const t = e.target.closest('button'); if(!t) return;
     try{
@@ -3083,7 +3139,7 @@ async function exportDialog(){
     try{
       const flags = {}; const style = D.settings.flagStyle || 'tile';
       const used = new Set();
-      D.blocks.forEach(b => { if(b.type === 'table') b.rows.forEach(r => r.forEach(c => c.flag && used.add(c.flag))); if(b.type === 'driver'){ b.drvFlag && used.add(b.drvFlag); b.coFlag && used.add(b.coFlag); } });
+      D.blocks.forEach(b => { if(b.type === 'table') b.rows.forEach(r => r.forEach(c => c.flag && used.add(c.flag))); if(b.type === 'title' && b.flag) used.add(b.flag); if(b.type === 'driver'){ b.drvFlag && used.add(b.drvFlag); b.coFlag && used.add(b.coFlag); } });
       for(const c of used) flags[c] = await flagPNG(c, style);
       const badges = {};
       for(const b of D.blocks) if(b.type === 'driver' && b.brand && !badges[b.brand]) badges[b.brand] = await badgePNG(b.brand);
@@ -3114,13 +3170,15 @@ function renderLib(){
   const nd = Object.keys(LIBDATA.drivers||{}).length, nr = Object.keys(LIBDATA.rallies||{}).length;
   $('#lib').innerHTML = `<div class="lh">Library</div><div class="libbtns">
     <button class="libbtn" id="libD"><span class="li"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="5.5" r="2.6"/><path d="M3 14c.6-2.8 2.6-4.2 5-4.2s4.4 1.4 5 4.2"/></svg></span><span><b>Drivers</b><small>${nd} saved · insert a filled card</small></span></button>
-    <button class="libbtn" id="libR"><span class="li"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 14V2.5M3 3h8.5l-1.6 2.6L11.5 8H3"/></svg></span><span><b>Rallies</b><small>${nr} saved · logo, header &amp; info box</small></span></button></div>` + myTplHTML() + LIB.map(([g, items]) => `<div class="lh">${g}</div><div class="lgrid">${items.map(([t, l, d]) =>
+    <button class="libbtn" id="libR"><span class="li"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 14V2.5M3 3h8.5l-1.6 2.6L11.5 8H3"/></svg></span><span><b>Rallies</b><small>${nr} saved · logo, header &amp; info box</small></span></button>
+    <button class="libbtn" id="libE"><span class="li"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 2.5h10v11H3zM5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg></span><span><b>Entry list</b><small>Paste or open one · makes the cards</small></span></button></div>` + myTplHTML() + LIB.map(([g, items]) => `<div class="lh">${g}</div><div class="lgrid">${items.map(([t, l, d]) =>
     `<div class="lcard" draggable="true" data-type="${t}"><div class="ic"><svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">${d.split('M').filter(Boolean).map(p => `<path d="M${p}"/>`).join('')}</svg></div><span>${l}</span></div>`).join('')}</div>`).join('') +
     `<div class="lhint">Click a block to add it under the selected one, or drag it to the exact spot on the page. Drop a picture file anywhere to add it.</div>`;
   $$('.lcard').forEach(c => c.onclick = () => c.dataset.tpl ? insertTpl(c.dataset.tpl) : addBlock(c.dataset.type));
   if($('#tplManage')) $('#tplManage').onclick = () => projectsDialog('tpl').catch(e => toast(e.message, true));
   $('#libD').onclick = () => libraryDialog('drivers');
   $('#libR').onclick = () => libraryDialog('rallies');
+  $('#libE').onclick = entryDialog;
 }
 /* "My templates": blocks saved with Save as template, grouped like the Projects > Templates tab */
 function myTplHTML(){
@@ -3184,8 +3242,8 @@ function libraryDialog(kind){
     const t = e.target.closest('button'); if(!t) return;
     if(t.dataset.del){ const k = t.dataset.del; if(!confirm(`Remove ${LIBDATA.drivers[k].name || k} from the driver library? Cards already in documents stay as they are.`)) return;
       LIBDATA = await api('/api/library', {kind:'drivers', key:k, delete:true}); renderLib(); libraryDialog(kind); toast('Removed ' + k); return; }
-    if(t.dataset.ins){ closeModal(); addBlock('driver', driverToBlock(LIBDATA.drivers[t.dataset.ins])); toast('Card added — fill in this rally\'s results rows'); }
-    if(t.dataset.fill){ closeModal(); commit(() => Object.assign(sel, driverToBlock(LIBDATA.drivers[t.dataset.fill]))); }
+    if(t.dataset.ins){ closeModal(); const c = driverToBlock(LIBDATA.drivers[t.dataset.ins]), ok = dbFreshCard(c, D); addBlock('driver', c); toast(ok ? 'Card added, with its figures from the results database' : 'Card added — fill in this rally\'s results rows'); }
+    if(t.dataset.fill){ closeModal(); commit(() => { Object.assign(sel, driverToBlock(LIBDATA.drivers[t.dataset.fill])); dbFreshCard(sel, D); }); }
     if(t.dataset.use){ closeModal(); applyRally(t.dataset.use); }
     if(t.dataset.tabs){ const el = $(`.ltabs[data-for="${CSS.escape(t.dataset.tabs)}"]`); el.style.display = el.style.display === 'none' ? 'block' : 'none'; }
     if(t.dataset.tab){ const tb = clone(LIBDATA.rallies[t.dataset.tab].tables[+t.dataset.ti].block); delete tb.id; closeModal(); addBlock('table', tb); toast('Table added — add this year\'s row'); }
@@ -3214,13 +3272,14 @@ async function saveRallyToLib(){
   renderLib(); toast(key + ' saved to the library');
 }
 (async function boot(){
-  renderLib(); await loadLib(); await loadTpl();
+  renderLib(); await loadLib(); await loadTpl(); await loadStd();
   try{ const r = await fetch('static/powerslide.png'); const bl = await r.blob(); DEFAULT_LOGO = await new Promise(res => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(bl); }); }catch(_){}
   let last = null; try{ last = localStorage.rdbLast; }catch(_){}
   try{ if(last){ await openProject(last); } }catch(_){ last = null; }
   if(!D){ D = starter(); D.settings.footerLogo = DEFAULT_LOGO; NAME = 'Untitled rally'; S.scratch = D; $('#projName').value = NAME; render(); inspector(); }
   let z = null; try{ z = +localStorage.rdbZoom; }catch(_){}
   z ? setZoom(z) : fit();
+  dbConnect();
 })();
 </script>
 </body>

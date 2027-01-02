@@ -433,6 +433,10 @@ class Builder:
         spacing(p, b.get('before', 6), b.get('after', 10))
         p.paragraph_format.keep_with_next = True
         add_rich(p, b.get('html', ''), b.get('size', 18), True)
+        if b.get('flag') and self.flags.get(b['flag']):
+            r = p.add_run(' ')
+            r.font.size = Pt(b.get('size', 18))
+            p.add_run().add_picture(data_bytes(self.flags[b['flag']]), height=Pt(float(b.get('size', 18)) * 0.78))
         self.pending.append(p._element)
 
     def b_heading(self, b):
@@ -469,6 +473,16 @@ class Builder:
 
     def b_pagebreak(self, b):
         want = bool(b.get('landscape', self.landscape))
+        if b.get('hard') and want == self.landscape:
+            # between two pairs of driver cards: a hairline paragraph that starts the page, so the card stands at the top
+            p = self.d.add_paragraph()
+            f = p.paragraph_format
+            f.page_break_before = True
+            f.space_before = f.space_after = Pt(0)
+            f.line_spacing = Pt(1)
+            self.last_break = p._element
+            self.pending = []
+            return
         if b.get('auto') and want == self.landscape:
             # automatic breaks are the editor's preview of where pages end; Word flows the real
             # pages itself (tables, cards and headings are kept together), so no hard break here
